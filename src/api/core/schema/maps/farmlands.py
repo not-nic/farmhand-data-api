@@ -4,8 +4,6 @@ Pydantic models for a parsed farmlands.xml file.
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from src.api.constants import SoilType
-
 
 class FarmlandXmlEntryModel(BaseModel):
     """
@@ -26,17 +24,6 @@ class FarmlandsXmlModel(BaseModel):
     farmlands: list[FarmlandXmlEntryModel] = Field(default_factory=list)
 
 
-class SoilTypeResponse(BaseModel):
-    """
-    Pydantic response model for a farmland's soil type composition.
-    """
-
-    soil_type: SoilType
-    percentage: float
-
-    model_config = ConfigDict(from_attributes=True)
-
-
 class FarmlandResponse(BaseModel):
     """
     Pydantic response model for a single farmland.
@@ -48,9 +35,7 @@ class FarmlandResponse(BaseModel):
     default: bool = False
     size_ha: float | None = None
     coordinates: list | None = None
-
-    # commented this out until the data-api parses soil maps.
-    # soil_types: list[SoilTypeResponse] = []
+    soil_types: dict[str, float] | None = None
     area_types: dict[str, float] | None = None
 
     model_config = ConfigDict(from_attributes=True)

@@ -149,7 +149,20 @@ class InfoLayerIngestionService:
         grle_key = key_from_s3_uri(f"{map_obj.data_uri}/data/{layer.grle_filename}")
         png_key = grle_key.rsplit(".", 1)[0] + ".png"
 
-        grle_bytes = self.aws_service.get_content_from_uri(self.aws_service.build_uri(grle_key))
+        try:
+            grle_bytes = self.aws_service.get_content_from_uri(self.aws_service.build_uri(grle_key))
+        except ClientError as exc:
+            if not self._is_missing(exc) or not self._exists(png_key):
+                raise
+            # The .grle is deleted once converted, so a reset layer reuses its .png.
+            logger.debug(
+                "[InfoLayerIngestion]: Reusing converted '%s' for map %d.", png_key, layer.map_id
+            )
+            self.info_layer_repository.update(
+                layer, asset_uri=self.aws_service.build_uri(png_key), is_ingested=True
+            )
+            return
+
         png_bytes = self.image_converter.from_grle(grle_bytes)
 
         self.aws_service.put_object(key=png_key, body=png_bytes, content_type="image/png")
@@ -169,3 +182,22 @@ class InfoLayerIngestionService:
                 layer.grle_filename,
                 exc,
             )
+
+    def _exists(self, key: str) -> bool:
+        """
+        :param key: An object key in the ingest bucket.
+        :return: True if the object exists.
+        """
+        try:
+            self.aws_service.get_object_size(key)
+        except ClientError:
+            return False
+        return True
+
+    @staticmethod
+    def _is_missing(exc: ClientError) -> bool:
+        """
+        :param exc: An S3 client error.
+        :return: True if the error is a missing object.
+        """
+        return exc.response.get("Error", {}).get("Code") in ("NoSuchKey", "404")

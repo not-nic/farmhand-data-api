@@ -125,7 +125,7 @@ class AssetType(StrEnum):
 
 class SoilType(StrEnum):
     """
-    Precision Farming soil type classification.
+    Precision Farming soil type classification, in soil map pixel value order.
     """
 
     LOAMY_SAND = "loamy_sand"

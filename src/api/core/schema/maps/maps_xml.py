@@ -194,5 +194,6 @@ class MapsXmlModel(BaseModel):
     farmlands_filename: Filename = None
     fields_filename: Filename = None
     fill_types_filename: Filename = None
+    soil_map_path: str | None = None
 
     animals: AnimalsModel | None = None
