@@ -9,7 +9,9 @@ from fastapi.testclient import TestClient
 
 from src.api.constants import IngestionStatus, XmlHandler
 from src.api.core.config import settings
+from src.api.core.exceptions import VehicleBundleError
 from src.api.services.maps.map_ingestion_service import MapIngestionService
+from src.api.services.vehicles.vehicle_service import VehicleService
 
 
 class TestReingestHandlersFilter:
@@ -155,3 +157,55 @@ class TestParseXmlRouteRemoved:
         response = client.post(self.PARSE_XML_URL)
 
         assert response.status_code == status.HTTP_404_NOT_FOUND
+
+
+class TestIngestVehicles:
+    """
+    Tests for POST /data/vehicles/ingest, which ingests a vehicle bundle from the ingest bucket.
+    """
+
+    URL = f"{settings.API_V1_STR}/data/vehicles/ingest"
+
+    def test_starts_the_ingest_in_the_background(self, client: TestClient, mocker, db):
+        key = "vehicle-bundles/vehicles-1.4.1.zip"
+        mocker.patch.object(VehicleService, "resolve_bundle_key", return_value=key)
+        task = mocker.patch("src.api.routes.data_routes.ingest_vehicle_bundle")
+
+        response = client.post(self.URL, params={"key": key})
+
+        assert response.status_code == status.HTTP_202_ACCEPTED
+        assert response.json()["key"] == key
+        task.assert_called_once_with(key)
+
+    def test_defaults_to_the_newest_bundle(self, client: TestClient, mocker, db):
+        resolve = mocker.patch.object(
+            VehicleService, "resolve_bundle_key", return_value="vehicle-bundles/newest.zip"
+        )
+        task = mocker.patch("src.api.routes.data_routes.ingest_vehicle_bundle")
+
+        response = client.post(self.URL)
+
+        assert response.status_code == status.HTTP_202_ACCEPTED
+        resolve.assert_called_once_with(None)
+        task.assert_called_once_with("vehicle-bundles/newest.zip")
+
+    def test_missing_bundle_is_404(self, client: TestClient, mocker, db):
+        mocker.patch.object(
+            VehicleService, "resolve_bundle_key", side_effect=VehicleBundleError("No bundle")
+        )
+        task = mocker.patch("src.api.routes.data_routes.ingest_vehicle_bundle")
+
+        response = client.post(self.URL, params={"key": "vehicle-bundles/missing.zip"})
+
+        assert response.status_code == status.HTTP_404_NOT_FOUND
+        task.assert_not_called()
+
+    def test_key_must_be_a_zip(self, client: TestClient, db):
+        response = client.post(self.URL, params={"key": "vehicle-bundles/storeItems_en.xml"})
+
+        assert response.status_code == status.HTTP_400_BAD_REQUEST
+
+    def test_old_multipart_route_is_gone(self, client: TestClient, db):
+        response = client.post(f"{settings.API_V1_STR}/vehicles/ingest")
+
+        assert response.status_code == status.HTTP_405_METHOD_NOT_ALLOWED

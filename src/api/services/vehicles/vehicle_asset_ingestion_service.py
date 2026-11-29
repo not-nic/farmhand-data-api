@@ -62,6 +62,4 @@ class VehicleAssetIngestionService:
                     asset.vehicle_id, asset.filename, exc,
                 )
 
-        logger.info(
-            "[Vehicle-Asset-Ingestion]: %d/%d asset(s) ingested.", ingested, len(pending)
-        )
+        logger.info("[Vehicle-Asset-Ingestion]: Converted %d/%d vehicle icons.", ingested, len(pending))

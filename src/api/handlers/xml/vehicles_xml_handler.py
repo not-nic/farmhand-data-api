@@ -121,14 +121,14 @@ class VehiclesXmlHandler(BaseXmlHandler[list[MapVehicleModel]]):
                 )
             )
 
-        self.map_vehicle_repository.replace_for_map(map_obj.id, rows)
+        self.map_vehicle_repository.set_starting_vehicles(map_obj.id, rows)
 
-        logger.info(
-            "[VehiclesXml-Handler]: '%s' (%d) — linked %d vehicle(s), skipped %d on other farms, "
-            "%d mod/non-vehicle, %d unknown.",
+        logger.debug(
+            "[VehiclesXml-Handler]: Linked %d starting vehicles for '%s' (%d); skipped %d on other "
+            "farms, %d mod or non-vehicle, %d not in the catalogue.",
+            len(rows),
             map_obj.name,
             map_obj.id,
-            len(rows),
             other_farm,
             skipped,
             unknown,

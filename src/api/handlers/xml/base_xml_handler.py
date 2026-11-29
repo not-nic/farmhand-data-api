@@ -26,10 +26,12 @@ class BaseXmlHandler[T: BaseModel](ABC):
     Each subclass targets a single XML file type, implementing a process
     function to fetch from S3, delegate to the appropriate parser, and persist
     the result. _fetch is provided as a shared S3 helper.
+
+    Attributes:
+        key: Which handler this is, used to select a subset of handlers to run.
     """
 
     key: ClassVar[XmlHandler]
-    """Identifies which handler this is, used to select a subset of handlers to run."""
 
     def __init__(
         self,

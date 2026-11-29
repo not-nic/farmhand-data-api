@@ -70,6 +70,7 @@ class AssetsService:
             data_uri: str,
             filename: str,
             asset_type: AssetType,
+            *,
             force: bool = False,
     ) -> Asset:
         """

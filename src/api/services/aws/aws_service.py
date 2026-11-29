@@ -234,6 +234,35 @@ class AwsService:
             logger.warning("Failed to list prefix '%s' from %s: %s", prefix, self.bucket, exc)
             raise
 
+    def get_object(self, key: str) -> bytes:
+        """
+        Fetch the raw content of an object by key.
+        :param key: The S3 object key.
+        :return: Raw bytes of the object.
+        """
+        return self.get_content_from_uri(self.build_uri(key))
+
+    def get_latest_key(self, prefix: str, suffix: str = "") -> str | None:
+        """
+        Find the most recently modified object under a prefix.
+        :param prefix: The S3 key prefix to search, e.g. "vehicle-bundles/".
+        :param suffix: Only consider keys ending with this, e.g. ".zip".
+        :return: The newest key, or None if there are no matching objects.
+        """
+        latest: tuple | None = None
+        try:
+            paginator: ListObjectsV2Paginator = self.s3.get_paginator("list_objects_v2")
+            for page in paginator.paginate(Bucket=self.bucket, Prefix=prefix):
+                for obj in page.get("Contents", []):
+                    if obj["Key"].endswith(suffix) and (
+                        latest is None or obj["LastModified"] > latest[0]
+                    ):
+                        latest = (obj["LastModified"], obj["Key"])
+        except ClientError as exc:
+            logger.warning("Failed to list prefix '%s' from %s: %s", prefix, self.bucket, exc)
+            raise
+        return latest[1] if latest else None
+
     def get_object_size(self, key: str) -> int:
         """
         Return the size in bytes of an object in the bucket.

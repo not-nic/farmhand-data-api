@@ -1,23 +1,28 @@
 """
 Vehicle Service Module used for CRUD access to Farming Simulator vehicles,
-and for ingesting the vehicle catalogue from a storeItems file and vehicles archive.
+and for ingesting the vehicle catalogue from a vehicle bundle in the ingest bucket.
 """
 
+import json
+from collections import defaultdict
 from io import BytesIO
 from uuid import UUID
 from xml.etree.ElementTree import ParseError
 from zipfile import ZipFile
 
+from botocore.exceptions import ClientError
 from sqlalchemy.orm import Session
 
-from src.api.constants import AssetType, ContentType
+from src.api.constants import AssetType, ContentType, VehicleCategory
 from src.api.core.config import settings
 from src.api.core.db.models import Vehicle
+from src.api.core.exceptions import VehicleBundleError
 from src.api.core.logger import logger
 from src.api.core.repositories import AssetRepository, VehicleRepository
 from src.api.core.schema.vehicles import (
     FillUnitConfigModel,
     MotorConfigModel,
+    VehicleCategoryResponseModel,
     VehicleIngestResult,
     VehicleXmlModel,
 )
@@ -36,6 +41,11 @@ class VehicleService:
     Vehicle Service used for reading vehicles and ingesting the vehicle
     catalogue into the database.
     """
+
+    # Bundles built by farmhand-vehicle-scraper are uploaded here, in the ingest bucket.
+    # Not "vehicles/", which holds the raw .dds store images registered during ingest.
+    BUNDLE_PREFIX = "vehicle-bundles/"
+    BUNDLE_FORMAT_VERSION = 1
 
     def __init__(
         self,
@@ -64,6 +74,29 @@ class VehicleService:
         """
         return self.vehicle_repository.all()
 
+    def get_categories(self) -> list[VehicleCategoryResponseModel]:
+        """
+        Get every vehicle shop category with its vehicle count and preview image.
+        :return: Categories sorted by label, including those with no vehicles yet.
+        """
+        by_category: dict[str, list[Vehicle]] = defaultdict(list)
+        for vehicle in self.vehicle_repository.all():
+            if vehicle.category:
+                by_category[vehicle.category.lower()].append(vehicle)
+
+        categories = []
+        for category in VehicleCategory:
+            vehicles = by_category.get(category.name.lower(), [])
+            categories.append(
+                VehicleCategoryResponseModel(
+                    slug=category.slug,
+                    label=category.value,
+                    count=len(vehicles),
+                    image=self._preview_image(vehicles),
+                )
+            )
+        return sorted(categories, key=lambda category: category.label)
+
     def filter_vehicles(self, category: str | None = None, brand: str | None = None) -> list[Vehicle]:
         """
         Get vehicles, optionally filtered by category and/or brand.
@@ -89,6 +122,75 @@ class VehicleService:
         :return: (Optional) the vehicle if it exists.
         """
         return self.vehicle_repository.get_by_id(vehicle_id)
+
+    def resolve_bundle_key(self, key: str | None = None) -> str:
+        """
+        Find the bundle to ingest, checking that it exists.
+        :param key: An object key in the ingest bucket, or None for the newest bundle
+            under BUNDLE_PREFIX.
+        :return: The bundle's key.
+        :raises VehicleBundleError: If there is no such bundle.
+        """
+        if key is None:
+            key = self.ingest_bucket.get_latest_key(self.BUNDLE_PREFIX, suffix=".zip")
+            if key is None:
+                raise VehicleBundleError(f"No vehicle bundles under '{self.BUNDLE_PREFIX}'.")
+            return key
+
+        try:
+            self.ingest_bucket.get_object_size(key)
+        except ClientError:
+            raise VehicleBundleError(f"No vehicle bundle at '{key}'.") from None
+        return key
+
+    def ingest_from_bucket(self, key: str) -> VehicleIngestResult:
+        """
+        Download a vehicle bundle from the ingest bucket and ingest it.
+        :param key: The bundle's object key.
+        :return: A summary of the ingest.
+        """
+        logger.debug("[VehicleService]: Ingesting vehicle bundle '%s'.", key)
+        return self.ingest_bundle(self.ingest_bucket.get_object(key))
+
+    def ingest_bundle(self, bundle: bytes) -> VehicleIngestResult:
+        """
+        Ingest a bundle built by farmhand-vehicle-scraper. The store items, store
+        configurations and l10n XMLs sit at the root, the bundle itself is the vehicles archive.
+        :param bundle: Raw bytes of the bundle .zip.
+        :return: A summary of the ingest.
+        :raises VehicleBundleError: If the bundle is an unsupported format or has no store items.
+        :raises BadZipFile: If the bundle is not a valid zip.
+        :raises ParseError: If any of the XML files are not valid XML.
+        """
+        game_version = None
+        with ZipFile(BytesIO(bundle)) as zf:
+            names = zf.namelist()
+            if "manifest.json" in names:
+                manifest = json.loads(zf.read("manifest.json"))
+                version = manifest.get("format_version")
+                if version != self.BUNDLE_FORMAT_VERSION:
+                    raise VehicleBundleError(f"Unsupported vehicle bundle format_version {version}.")
+                game_version = manifest.get("game_version")
+
+            def root_file(prefix: str) -> bytes | None:
+                name = next(
+                    (
+                        name
+                        for name in sorted(names)
+                        if "/" not in name and name.startswith(f"{prefix}_") and name.endswith(".xml")
+                    ),
+                    None,
+                )
+                return zf.read(name) if name else None
+
+            store_items = root_file("storeItems")
+            if store_items is None:
+                raise VehicleBundleError("Vehicle bundle has no storeItems_<lang>.xml.")
+            l10n = root_file("l10n")
+            store_configurations = root_file("storeConfigurations")
+
+        result = self.ingest(store_items, bundle, l10n, store_configurations)
+        return result.model_copy(update={"game_version": game_version})
 
     def ingest(
         self,
@@ -160,7 +262,7 @@ class VehicleService:
 
             vehicle = self.vehicle_repository.upsert_by_config_path(incoming, commit=False)
             if xml or store_motors:
-                self.vehicle_repository.replace_configurations(
+                self.vehicle_repository.set_configurations(
                     vehicle, motors, fill_units, commit=False
                 )
             if archive_file is not None and vehicle.image:
@@ -177,8 +279,65 @@ class VehicleService:
             xml_failures=failures,
             assets_registered=assets_registered,
         )
-        logger.info("[VehicleService]: Ingested vehicle catalogue: %s", result.model_dump())
+        logger.debug("[VehicleService]: Ingested vehicle catalogue: %s", result.model_dump())
         return result
+
+    def _register_store_image(self, vehicle: Vehicle, archive: ZipFile) -> int:
+        """
+        Upload a vehicle's raw store image to the ingest bucket and register an
+        icon asset for the conversion job. Nothing is uploaded when the image is
+        already registered and ingested at the same URI.
+
+        Base game and DLC icons share one "vehicles/..." tree in the assets bucket, the
+        same layout as the bundle, e.g. "pdlc/<pack>/vehicles/a/store_a.png" is stored
+        as "vehicles/a/store_a.png".
+        :param vehicle: The upserted vehicle, with its source image path set.
+        :param archive: The open vehicles archive containing the .dds images.
+        :return: 1 if an asset was registered, else 0 (no image in the archive).
+        """
+        stem = vehicle.image.rsplit(".", 1)[0]
+        archive_stem = strip_dlc_prefix(stem)
+        entry = self._find_entry(archive, f"{archive_stem}.dds")
+        is_png = entry is None
+        if is_png:
+            entry = self._find_entry(archive, f"{archive_stem}.png")
+        if entry is None:
+            logger.warning("[VehicleService]: No store image for '%s'.", vehicle.config_path)
+            return 0
+
+        asset_key = f"{archive_stem}.png"
+        asset_uri = self.assets_bucket.build_uri(asset_key)
+        existing = self.asset_repository.get_by_vehicle(vehicle.id)
+        up_to_date = existing is not None and existing.asset_uri == asset_uri and existing.is_ingested
+
+        if not up_to_date and is_png:
+            # Already a .png (e.g. DLC images from the website), no conversion needed.
+            self.assets_bucket.put_object(
+                key=asset_key, body=archive.read(entry), content_type=ContentType.PNG
+            )
+            up_to_date = True
+        elif not up_to_date:
+            self.ingest_bucket.put_object(key=entry, body=archive.read(entry))
+
+        self.asset_repository.upsert_vehicle_asset(
+            vehicle_id=vehicle.id,
+            asset_type=AssetType.ICON,
+            filename=entry,
+            asset_uri=asset_uri,
+            is_ingested=up_to_date,
+            commit=False,
+        )
+        return 1
+
+    @staticmethod
+    def _preview_image(vehicles: list[Vehicle]) -> str | None:
+        """
+        :param vehicles: The vehicles in a category.
+        :return: The S3 URI of the store icon of the most expensive vehicle with an ingested
+            icon, or None if none have one. Unpriced vehicles go last, ties by name.
+        """
+        ranked = sorted(vehicles, key=lambda v: (v.price is None, -(v.price or 0), v.name))
+        return next((vehicle.icon_uri for vehicle in ranked if vehicle.icon_uri), None)
 
     @staticmethod
     def _merge_motors(
@@ -229,61 +388,18 @@ class VehicleService:
         """
         :param config: A dumped FillUnitConfigModel.
         :param texts: The l10n lookup.
-        :return: The config with each fill type as {"key": ..., "label": ...}.
+        :return: The config with each fill type and fill type category as
+            {"key": ..., "label": ...}.
         """
         for unit in config["fill_units"]:
             unit["fill_types"] = [
                 {"key": key, "label": texts.fill_type(key)} for key in unit["fill_types"]
             ]
+            unit["fill_type_categories"] = [
+                {"key": key, "label": texts.fill_type_category(key)}
+                for key in unit.get("fill_type_categories", [])
+            ]
         return config
-
-    def _register_store_image(self, vehicle: Vehicle, archive: ZipFile) -> int:
-        """
-        Upload a vehicle's raw store image to the ingest bucket and register an
-        icon asset for the conversion job. Nothing is uploaded when the image is
-        already registered and ingested at the same URI.
-        :param vehicle: The upserted vehicle, with its source image path set.
-        :param archive: The open vehicles archive containing the .dds images.
-        :return: 1 if an asset was registered, else 0 (no image in the archive).
-        """
-        stem = vehicle.image.rsplit(".", 1)[0]
-        archive_stem = strip_dlc_prefix(stem)
-        entry = self._find_entry(archive, f"{archive_stem}.dds")
-        is_png = entry is None
-        if is_png:
-            entry = self._find_entry(archive, f"{archive_stem}.png")
-        if entry is None:
-            logger.warning(
-                "[VehicleService]: No store image '%s.dds/.png' in archive for '%s'.",
-                archive_stem, vehicle.config_path,
-            )
-            return 0
-
-        asset_key = f"{stem}.png"
-        asset_uri = self.assets_bucket.build_uri(asset_key)
-        existing = self.asset_repository.get_by_vehicle_and_type(
-            vehicle.id, AssetType.ICON
-        )
-        up_to_date = existing is not None and existing.asset_uri == asset_uri and existing.is_ingested
-
-        if not up_to_date and is_png:
-            # Already a .png (e.g. DLC images from the website), no conversion needed.
-            self.assets_bucket.put_object(
-                key=asset_key, body=archive.read(entry), content_type=ContentType.PNG
-            )
-            up_to_date = True
-        elif not up_to_date:
-            self.ingest_bucket.put_object(key=entry, body=archive.read(entry))
-
-        self.asset_repository.upsert_vehicle_asset(
-            vehicle_id=vehicle.id,
-            asset_type=AssetType.ICON,
-            filename=entry,
-            asset_uri=asset_uri,
-            is_ingested=up_to_date,
-            commit=False,
-        )
-        return 1
 
     @staticmethod
     def _find_entry(archive: ZipFile, path: str) -> str | None:

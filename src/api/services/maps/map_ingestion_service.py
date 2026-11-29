@@ -196,8 +196,9 @@ class MapIngestionService:
             raise ValueError(f"No map found with ID {map_id}.")
 
         if handlers is not None and not map_obj.data_uri:
-            logger.info(
-                "Skipping selective reingest for '%s' (%d) — no data_uri.",
+            logger.warning(
+                "Skipped re-running %s XML on '%s' (%d): it has no extracted data.",
+                XmlHandler.names(handlers),
                 map_obj.name,
                 map_obj.id,
             )
@@ -317,7 +318,7 @@ class MapIngestionService:
         maps = self.map_service.get_maps_with_data_uri()
 
         if not maps:
-            logger.info("No maps with a data_uri found to reingest.")
+            logger.info("No maps with extracted data to re-run %s XML on.", XmlHandler.names(handlers))
             return
 
         reingested_count = 0
@@ -328,17 +329,15 @@ class MapIngestionService:
                 reingested_count += 1
             except Exception as exc:
                 logger.error(
-                    "Selective reingest failed for '%s' (%d): %s",
+                    "Failed to re-run %s XML on '%s' (%d): %s",
+                    XmlHandler.names(handlers),
                     map_obj.name,
                     map_obj.id,
                     exc,
                 )
 
         logger.info(
-            "Selectively reingested %d/%d map(s) for handlers %s.",
-            reingested_count,
-            len(maps),
-            sorted(handlers),
+            "Re-ran %s XML on %d/%d maps.", XmlHandler.names(handlers), reingested_count, len(maps)
         )
 
     def _reset_downstream_ingestion(

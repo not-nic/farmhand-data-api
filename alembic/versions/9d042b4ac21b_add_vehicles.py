@@ -1,9 +1,9 @@
 """add_vehicles
 
 Add the base game / DLC vehicle catalogue (vehicles, their motor and fill unit
-configurations, and map starting vehicles), and replace the polymorphic
-entity_type/entity_id on assets with nullable map_id and vehicle_id foreign keys,
-so maps and vehicles share one assets table.
+configurations, and map starting vehicles), and replace entity_type/entity_id
+on assets with nullable map_id and vehicle_id foreign keys, so maps and
+vehicles share one assets table.
 
 Revision ID: 9d042b4ac21b
 Revises: f6fd0ebea429
@@ -88,15 +88,11 @@ def upgrade() -> None:
     )
     op.create_index(op.f('ix_map_vehicles_map_id'), 'map_vehicles', ['map_id'], unique=False)
 
-    # Assets: one nullable foreign key per owner instead of entity_type/entity_id.
     op.add_column('assets', sa.Column('map_id', sa.Integer(), nullable=True))
     op.add_column('assets', sa.Column('vehicle_id', sa.UUID(), nullable=True))
 
-    # Every existing asset is a map asset.
     op.execute("UPDATE assets SET map_id = entity_id")
-    # Drop assets whose map no longer exists, so the foreign key can be created.
     op.execute("DELETE FROM assets WHERE map_id NOT IN (SELECT id FROM maps)")
-    # Keep only the newest (uuid7) asset per map and type, so the unique constraint holds.
     op.execute(
         "DELETE FROM assets a USING assets b "
         "WHERE a.map_id = b.map_id AND a.asset_type = b.asset_type AND a.id < b.id"
@@ -115,7 +111,7 @@ def upgrade() -> None:
     op.create_index(op.f('ix_assets_map_id'), 'assets', ['map_id'], unique=False)
     op.create_index(op.f('ix_assets_vehicle_id'), 'assets', ['vehicle_id'], unique=False)
     op.create_unique_constraint('uq_assets_map_asset_type', 'assets', ['map_id', 'asset_type'])
-    op.create_unique_constraint('uq_assets_vehicle_asset_type', 'assets', ['vehicle_id', 'asset_type'])
+    op.create_unique_constraint('uq_assets_vehicle_id', 'assets', ['vehicle_id'])
     op.create_check_constraint(
         'ck_assets_single_owner', 'assets', '(map_id IS NULL) <> (vehicle_id IS NULL)'
     )
@@ -124,7 +120,7 @@ def upgrade() -> None:
 def downgrade() -> None:
     """Downgrade schema. Vehicle assets cannot be represented and are deleted."""
     op.drop_constraint('ck_assets_single_owner', 'assets', type_='check')
-    op.drop_constraint('uq_assets_vehicle_asset_type', 'assets', type_='unique')
+    op.drop_constraint('uq_assets_vehicle_id', 'assets', type_='unique')
     op.drop_constraint('uq_assets_map_asset_type', 'assets', type_='unique')
     op.drop_index(op.f('ix_assets_vehicle_id'), table_name='assets')
     op.drop_index(op.f('ix_assets_map_id'), table_name='assets')

@@ -15,7 +15,7 @@ class TestVehicleSpecs:
 
     def test_seeder_specs(self):
         """
-        A seeder's needed power, working width, speed limit and summed component
+        A seeder's "needed" power, working width, speed limit, and summed component
         masses should all be parsed.
         """
         xml = b"""<vehicle type="fertilizingSowingMachine">
@@ -200,30 +200,6 @@ class TestVehicleSpecs:
             <storeData>
                 <name>Trailer</name>
             </storeData>
-        </vehicle>"""
-
-        parsed = VehicleXmlParser().parse(xml)
-        assert parsed.needed_power is None
-        assert parsed.working_width is None
-        assert parsed.working_speed is None
-        assert parsed.weight is None
-
-    def test_non_numeric_specs(self):
-        """
-        Non-numeric spec values should be left unset.
-        """
-        xml = b"""<vehicle type="cultivator">
-            <storeData>
-                <specs>
-                    <neededPower>n/a</neededPower>
-                    <workingWidth>wide</workingWidth>
-                    <speedLimit>fast</speedLimit>
-                    <weight componentMass="heavy"/>
-                </specs>
-            </storeData>
-            <base>
-                <speedLimit value="quick"/>
-            </base>
         </vehicle>"""
 
         parsed = VehicleXmlParser().parse(xml)

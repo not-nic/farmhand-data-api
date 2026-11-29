@@ -40,18 +40,13 @@ class AssetRepository(Repository[Asset]):
             .first()
         )
 
-    def get_by_vehicle_and_type(self, vehicle_id: UUID, asset_type: AssetType) -> Asset | None:
+    def get_by_vehicle(self, vehicle_id: UUID) -> Asset | None:
         """
-        Get a specific asset type of a vehicle.
+        Get the asset of a vehicle, a vehicle only has one asset (its icon).
         :param vehicle_id: The ID of the owning vehicle.
-        :param asset_type: The type of asset to look up.
         :return: Asset if it exists, else None.
         """
-        return (
-            self.db.query(self.model)
-            .filter(self.model.vehicle_id == vehicle_id, self.model.asset_type == asset_type)
-            .first()
-        )
+        return self.db.query(self.model).filter(self.model.vehicle_id == vehicle_id).first()
 
     def get_pending_map_assets(self, limit: int | None = None) -> list[Asset]:
         """
@@ -108,6 +103,7 @@ class AssetRepository(Repository[Asset]):
         asset_type: AssetType,
         filename: str,
         asset_uri: str,
+        *,
         is_ingested: bool = False,
         commit: bool = True,
     ) -> Asset:
@@ -121,7 +117,7 @@ class AssetRepository(Repository[Asset]):
         :param commit: Commit immediately, if False the row is only flushed.
         :return: The created or updated asset.
         """
-        asset = self.get_by_vehicle_and_type(vehicle_id, asset_type)
+        asset = self.get_by_vehicle(vehicle_id)
         if asset:
             asset.filename = filename
             asset.asset_uri = asset_uri

@@ -61,26 +61,6 @@ class VehicleXmlParser(BaseXmlParser[VehicleXmlModel]):
             needed_power=self._needed_power(root),
         )
 
-    @staticmethod
-    def _ensure_vehicle(root: Element) -> None:
-        """
-        :param root: The root element of a parsed XML file.
-        :raises ValueError: If the root element isn't <vehicle>.
-        """
-        if root.tag != "vehicle":
-            raise ValueError(f"Not a vehicle definition: root element is <{root.tag}>.")
-
-    @staticmethod
-    def _parent_path(root: Element) -> str | None:
-        """
-        :param root: The root <vehicle> element.
-        :return: The normalised parentFile config path, or None.
-        """
-        parent_file = root.find("parentFile")
-        if parent_file is None:
-            return None
-        return normalise_config_path(parent_file.get("xmlFilename", ""))
-
     def _resolve_tree(
         self, root: Element, resolve_parent: ParentResolver | None, depth: int
     ) -> Element:
@@ -124,31 +104,6 @@ class VehicleXmlParser(BaseXmlParser[VehicleXmlModel]):
             merged.set("type", root.get("type"))
         return merged
 
-    @staticmethod
-    def _walk(root: Element, path: str, create: bool) -> tuple[Element | None, str | None]:
-        """
-        Walk a dotted path (e.g. "vehicle.a.b(1)#attr") from the root.
-
-        :param root: The root <vehicle> element.
-        :param path: Dot-separated tag segments starting at "vehicle", optional "(i)" 0-based
-            index per segment and an optional trailing "#attr".
-        :param create: Create missing elements while walking.
-        :return: The target element (None if missing) and the attribute name, if any.
-        """
-        path, _, attr = path.partition("#")
-        segments = path.split(".")
-        node: Element | None = root
-        for segment in segments[1:]:
-            match = _SEGMENT.match(segment)
-            if node is None or match is None:
-                return None, attr or None
-            tag, index = match.group(1), int(match.group(2) or 0)
-            children = node.findall(tag)
-            while create and len(children) <= index:
-                children.append(SubElement(node, tag))
-            node = children[index] if index < len(children) else None
-        return node, attr or None
-
     def _set_path(self, root: Element, path: str, value: str) -> None:
         """
         Apply a <set> override: sets an attribute ("#attr") or the element text.
@@ -191,28 +146,6 @@ class VehicleXmlParser(BaseXmlParser[VehicleXmlModel]):
         store_data = root.find("storeData")
         image = self._text(store_data, "image") if store_data is not None else None
         return normalise_config_path(image) if image else None
-
-    @staticmethod
-    def _to_int(value: str | None) -> int | None:
-        """
-        :param value: A numeric string such as "203" or "53.5".
-        :return: The rounded integer, or None if missing / not numeric.
-        """
-        try:
-            return round(float(value)) if value not in (None, "") else None
-        except ValueError:
-            return None
-
-    @staticmethod
-    def _to_float(value: str | None) -> float | None:
-        """
-        :param value: A numeric string such as "6" or "6.895".
-        :return: The float value, or None if missing / not numeric.
-        """
-        try:
-            return float(value) if value not in (None, "") else None
-        except ValueError:
-            return None
 
     def _weight(self, root: Element) -> int | None:
         """
@@ -329,11 +262,81 @@ class VehicleXmlParser(BaseXmlParser[VehicleXmlModel]):
         return [FillUnitConfigModel(index=1, fill_units=plain)] if plain else []
 
     @staticmethod
+    def _ensure_vehicle(root: Element) -> None:
+        """
+        :param root: The root element of a parsed XML file.
+        :raises ValueError: If the root element isn't <vehicle>.
+        """
+        if root.tag != "vehicle":
+            raise ValueError(f"Not a vehicle definition: root element is <{root.tag}>.")
+
+    @staticmethod
+    def _parent_path(root: Element) -> str | None:
+        """
+        :param root: The root <vehicle> element.
+        :return: The normalised parentFile config path, or None.
+        """
+        parent_file = root.find("parentFile")
+        if parent_file is None:
+            return None
+        return normalise_config_path(parent_file.get("xmlFilename", ""))
+
+    @staticmethod
+    def _walk(root: Element, path: str, *, create: bool) -> tuple[Element | None, str | None]:
+        """
+        Walk a dotted path (e.g. "vehicle.a.b(1)#attr") from the root.
+
+        :param root: The root <vehicle> element.
+        :param path: Dot-separated tag segments starting at "vehicle", optional "(i)" 0-based
+            index per segment and an optional trailing "#attr".
+        :param create: Create missing elements while walking.
+        :return: The target element (None if missing) and the attribute name, if any.
+        """
+        path, _, attr = path.partition("#")
+        segments = path.split(".")
+        node: Element | None = root
+        for segment in segments[1:]:
+            match = _SEGMENT.match(segment)
+            if node is None or match is None:
+                return None, attr or None
+            tag, index = match.group(1), int(match.group(2) or 0)
+            children = node.findall(tag)
+            while create and len(children) <= index:
+                children.append(SubElement(node, tag))
+            node = children[index] if index < len(children) else None
+        return node, attr or None
+
+    @staticmethod
+    def _to_int(value: str | None) -> int | None:
+        """
+        :param value: A numeric string such as "203" or "53.5".
+        :return: The rounded integer, or None if missing / not numeric.
+        """
+        try:
+            return round(float(value)) if value not in (None, "") else None
+        except ValueError:
+            return None
+
+    @staticmethod
+    def _to_float(value: str | None) -> float | None:
+        """
+        :param value: A numeric string such as "6" or "6.895".
+        :return: The float value, or None if missing / not numeric.
+        """
+        try:
+            return float(value) if value not in (None, "") else None
+        except ValueError:
+            return None
+
+    @staticmethod
     def _fill_units(container: Element | None) -> list[FillUnitModel]:
         """
         :param container: A <fillUnits> element, or None.
-        :return: The fill units it contains, with upper-case fill types. Ignored fill
-            types (see IgnoredFillType) are removed, along with units left empty.
+        :return: The fill units it contains, with upper-case fill types and fill type
+            categories (e.g. a trailer's "BULK"). Ignored fill types (see IgnoredFillType)
+            are removed. Units holding nothing are dropped: those left with no fill types
+            or categories, and those with no capacity (bale twine counters, and units
+            switched off in some configurations with capacity="0").
         """
         if container is None:
             return []
@@ -344,10 +347,14 @@ class VehicleXmlParser(BaseXmlParser[VehicleXmlModel]):
                 for fill_type in Validators.to_list(unit.get("fillTypes"), str.upper)
                 if fill_type not in IgnoredFillType
             ]
-            if fill_types:
+            categories = Validators.to_list(unit.get("fillTypeCategories"), str.upper)
+            capacity = float(unit.get("capacity") or 0)
+            if (fill_types or categories) and capacity > 0:
                 units.append(
                     FillUnitModel(
-                        fill_types=fill_types, capacity=float(unit.get("capacity") or 0)
+                        fill_types=fill_types,
+                        fill_type_categories=categories,
+                        capacity=capacity,
                     )
                 )
         return units

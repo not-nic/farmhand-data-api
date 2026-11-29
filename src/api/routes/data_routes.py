@@ -5,8 +5,11 @@ from fastapi import APIRouter, BackgroundTasks, HTTPException, Query, status
 from src.api.builder.farmland_builder import FarmlandBuilder
 from src.api.constants import IngestionStatus, XmlHandler
 from src.api.core.dependencies import SessionDep
+from src.api.core.exceptions import VehicleBundleError
 from src.api.core.schema.maps.farmlands import FarmlandRescaleRequest
 from src.api.services.maps.map_ingestion_service import MapIngestionService
+from src.api.services.vehicles.vehicle_service import VehicleService
+from src.api.tasks.vehicle_tasks import ingest_vehicle_bundle
 
 router = APIRouter(prefix="/data", tags=["Data"])
 
@@ -113,6 +116,45 @@ async def reingest_all_mods(
     if handlers:
         message += f" (handlers: {', '.join(h.value for h in handlers)})"
     return {"message": message}
+
+
+@router.post("/vehicles/ingest", status_code=status.HTTP_202_ACCEPTED)
+async def ingest_vehicles(
+    db: SessionDep,
+    background_tasks: BackgroundTasks,
+    key: Annotated[
+        str | None,
+        Query(
+            description=(
+                "Object key of a vehicle bundle in the ingest bucket, e.g. "
+                f"'{VehicleService.BUNDLE_PREFIX}vehicles-1.4.1-20261128.zip'. "
+                "Defaults to the newest bundle."
+            )
+        ),
+    ] = None,
+):
+    """
+    Ingest the vehicle catalogue from a bundle built by farmhand-vehicle-scraper and
+    uploaded to the ingest bucket. The ingest runs in the background, its summary is logged.
+
+    :param db: The database session dependency.
+    :param background_tasks: The Background tasks dependency.
+    :param key: (str | None) The bundle's object key, or None for the newest bundle.
+    :raises HTTPException: 400 if the key is not a .zip, 404 if no such bundle exists.
+    """
+    if key is not None and not key.lower().endswith(".zip"):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="key must be a .zip vehicle bundle.",
+        )
+
+    try:
+        key = VehicleService(db).resolve_bundle_key(key)
+    except VehicleBundleError as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from None
+
+    background_tasks.add_task(ingest_vehicle_bundle, key)
+    return {"message": f"Started vehicle ingest from '{key}'", "key": key}
 
 
 @router.post("/{mod_id}/rescale", status_code=status.HTTP_200_OK)

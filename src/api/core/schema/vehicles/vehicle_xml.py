@@ -21,10 +21,13 @@ class MotorConfigModel(BaseModel):
 class FillUnitModel(BaseModel):
     """
     A single fill unit (tank / hopper / bed) of a fill unit configuration.
-    Fill types are upper-case keys, e.g. "DIESEL".
+    Fill types are upper-case keys, e.g. "DIESEL". Trailers and other cargo units
+    usually name fill type categories instead, e.g. "BULK", which the game expands.
+    Capacity is in litres.
     """
 
     fill_types: list[str] = Field(default_factory=list)
+    fill_type_categories: list[str] = Field(default_factory=list)
     capacity: float = 0.0
 
 

@@ -15,6 +15,7 @@ class VehicleIngestResult(BaseModel):
         with_configurations: Number of vehicles that had parsed vehicle XML data.
         xml_failures: Number of vehicle XML files that failed to parse and were skipped.
         assets_registered: Number of vehicle store images registered for conversion.
+        game_version: The game version the bundle was dumped from, if its manifest says.
     """
 
     store_items: int
@@ -22,3 +23,4 @@ class VehicleIngestResult(BaseModel):
     with_configurations: int
     xml_failures: int
     assets_registered: int = 0
+    game_version: str | None = None

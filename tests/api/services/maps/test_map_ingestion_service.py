@@ -112,27 +112,6 @@ class TestResetDownstreamIngestion:
     farmlands owned by a selected handler.
     """
 
-    @staticmethod
-    def _make_map_with_downstream_state(db, mod_detail):
-        map_service = MapService(db)
-        map_obj = map_service.create_map(MapModel(**mod_detail.model_dump()))
-
-        info_layer = InfoLayerRepository(db).create(
-            map_id=map_obj.id,
-            layer_key="farmlands",
-            is_ingested=True,
-            asset_uri="s3://bucket/farmlands.json",
-        )
-        farmland = FarmlandRepository(db).create(
-            map_id=map_obj.id,
-            info_layer_id=info_layer.id,
-            number=1,
-            coordinates=[[0, 0], [1, 1]],
-            size_ha=12.5,
-            area_types=["Open Land"],
-        )
-        return map_obj, info_layer, farmland
-
     def test_reset_with_vehicles_handler_resets_neither(self, db, mod_detail):
         """
         Selecting only the vehicles handler must not touch info layers
@@ -209,6 +188,27 @@ class TestResetDownstreamIngestion:
         assert refreshed_farmland.size_ha is None
         assert refreshed_farmland.area_types is None
 
+    @staticmethod
+    def _make_map_with_downstream_state(db, mod_detail):
+        map_service = MapService(db)
+        map_obj = map_service.create_map(MapModel(**mod_detail.model_dump()))
+
+        info_layer = InfoLayerRepository(db).create(
+            map_id=map_obj.id,
+            layer_key="farmlands",
+            is_ingested=True,
+            asset_uri="s3://bucket/farmlands.json",
+        )
+        farmland = FarmlandRepository(db).create(
+            map_id=map_obj.id,
+            info_layer_id=info_layer.id,
+            number=1,
+            coordinates=[[0, 0], [1, 1]],
+            size_ha=12.5,
+            area_types=["Open Land"],
+        )
+        return map_obj, info_layer, farmland
+
 
 class TestReingestAllMapsWithHandlers:
     """
@@ -216,18 +216,6 @@ class TestReingestAllMapsWithHandlers:
     filter, which processes maps directly instead of resetting a status
     for the scheduler to pick up.
     """
-
-    @staticmethod
-    def _make_map(db, mod_detail, *, map_id: int, name: str, data_uri: str | None):
-        map_service = MapService(db)
-        map_obj = map_service.create_map(
-            MapModel(
-                **mod_detail.model_copy(update={"id": map_id, "name": name}).model_dump()
-            )
-        )
-        return map_service.update_map(
-            map_obj, ingestion_status=IngestionStatus.EXTRACTED, data_uri=data_uri
-        )
 
     def test_reingest_all_maps_with_handlers_runs_parse_map_per_map_with_data_uri(
             self, db, mod_detail, mocker
@@ -293,3 +281,15 @@ class TestReingestAllMapsWithHandlers:
         # the failing map's exception must not have prevented the reset/
         # processing of the healthy map that follows it.
         reset_mock.assert_called_once_with(healthy_map, {XmlHandler.VEHICLES})
+
+    @staticmethod
+    def _make_map(db, mod_detail, *, map_id: int, name: str, data_uri: str | None):
+        map_service = MapService(db)
+        map_obj = map_service.create_map(
+            MapModel(
+                **mod_detail.model_copy(update={"id": map_id, "name": name}).model_dump()
+            )
+        )
+        return map_service.update_map(
+            map_obj, ingestion_status=IngestionStatus.EXTRACTED, data_uri=data_uri
+        )

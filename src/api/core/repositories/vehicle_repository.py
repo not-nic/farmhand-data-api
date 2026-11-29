@@ -45,7 +45,7 @@ class VehicleRepository(Repository[Vehicle]):
         vehicles = self.db.query(self.model).filter(self.model.config_path.in_(unique_paths)).all()
         return {vehicle.config_path: vehicle for vehicle in vehicles}
 
-    def upsert_by_config_path(self, incoming: Vehicle, commit: bool = True) -> Vehicle:
+    def upsert_by_config_path(self, incoming: Vehicle, *, commit: bool = True) -> Vehicle:
         """
         Upsert a vehicle keyed by its config_path.
 
@@ -72,11 +72,12 @@ class VehicleRepository(Repository[Vehicle]):
             self.db.flush()
         return vehicle
 
-    def replace_configurations(
+    def set_configurations(
         self,
         vehicle: Vehicle,
         motors: list[dict],
         fill_units: list[dict],
+        *,
         commit: bool = True,
     ) -> Vehicle:
         """
@@ -90,37 +91,18 @@ class VehicleRepository(Repository[Vehicle]):
         :param commit: Commit immediately, if False the changes are only flushed.
         :return: The updated vehicle.
         """
-        self._sync(vehicle.motor_configurations, motors, VehicleMotorConfiguration)
-        self._sync(vehicle.fill_unit_configurations, fill_units, VehicleFillUnitConfiguration)
+        self._sync_vehicle_configurations(
+            vehicle.motor_configurations, motors, VehicleMotorConfiguration
+        )
+        self._sync_vehicle_configurations(
+            vehicle.fill_unit_configurations, fill_units, VehicleFillUnitConfiguration
+        )
 
         if commit:
             self.db.commit()
         else:
             self.db.flush()
         return vehicle
-
-    @staticmethod
-    def _sync(existing: list, rows: list[dict], model: type) -> None:
-        """
-        Upsert rows into a configuration relationship collection by index.
-        :param existing: The relationship collection of existing config rows.
-        :param rows: Desired rows as kwargs, each containing an 'index'.
-        :param model: The configuration model class used for new rows.
-        """
-        by_index = {row.index: row for row in existing}
-        wanted = {row["index"] for row in rows}
-
-        for row in rows:
-            current = by_index.get(row["index"])
-            if current is None:
-                existing.append(model(**row))
-                continue
-            for key, value in row.items():
-                setattr(current, key, value)
-
-        for index, current in by_index.items():
-            if index not in wanted:
-                existing.remove(current)
 
     def filter(self, category: str | None = None, brand: str | None = None) -> list[Vehicle]:
         """
@@ -146,3 +128,26 @@ class VehicleRepository(Repository[Vehicle]):
         if brand:
             query = query.filter(self.model.brand == brand)
         return query.all()
+
+    @staticmethod
+    def _sync_vehicle_configurations(existing: list, rows: list[dict], model: type) -> None:
+        """
+        Upsert rows into a configuration relationship collection by index.
+        :param existing: The relationship collection of existing config rows.
+        :param rows: Desired rows as kwargs, each containing an 'index'.
+        :param model: The configuration model class used for new rows.
+        """
+        by_index = {row.index: row for row in existing}
+        wanted = {row["index"] for row in rows}
+
+        for row in rows:
+            current = by_index.get(row["index"])
+            if current is None:
+                existing.append(model(**row))
+                continue
+            for key, value in row.items():
+                setattr(current, key, value)
+
+        for index, current in by_index.items():
+            if index not in wanted:
+                existing.remove(current)

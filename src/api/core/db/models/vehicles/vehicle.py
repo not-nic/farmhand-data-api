@@ -15,6 +15,7 @@ if TYPE_CHECKING:
         VehicleMotorConfiguration,
     )
 
+from src.api.constants import AssetType, VehicleCategory
 from src.api.core.db.models._model_base import SqlAlchemyBase
 
 
@@ -40,6 +41,8 @@ class Vehicle(SqlAlchemyBase):
         motor_configurations: Motor configurations ordered by index.
         fill_unit_configurations: Fill unit configurations ordered by index.
         assets: Image assets of the vehicle, e.g. its store icon.
+
+    Derived (properties): display_category, icon_uri and capacity.
 
     Required fields when creating a new vehicle: config_path and name.
     """
@@ -82,3 +85,38 @@ class Vehicle(SqlAlchemyBase):
         cascade="all, delete-orphan",
         lazy="selectin",
     )
+
+    @property
+    def display_category(self) -> str | None:
+        """
+        :return: The curated display text for the category, e.g. "Medium Tractors". Falls
+            back to the stored category_label (e.g. a stale singular label from before
+            pluralisation, for rows that have not been re-ingested) and then the raw key.
+        """
+        category = VehicleCategory.from_key(self.category or "")
+        return (category and category.value) or self.category_label or self.category
+
+    @property
+    def icon_uri(self) -> str | None:
+        """
+        :return: S3 URI of the converted store icon, for the /assets/resolve endpoint,
+            or None if it has not been ingested yet.
+        """
+        return next(
+            (
+                asset.asset_uri
+                for asset in self.assets
+                if asset.asset_type == AssetType.ICON and asset.is_ingested
+            ),
+            None,
+        )
+
+    @property
+    def capacity(self) -> float | None:
+        """
+        :return: How much the vehicle can carry, in litres: the cargo capacity of its first
+            fill unit configuration. None if it has no cargo.
+        """
+        if not self.fill_unit_configurations:
+            return None
+        return self.fill_unit_configurations[0].cargo_capacity

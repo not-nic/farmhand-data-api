@@ -107,8 +107,8 @@ class MapXmlParserService:
             self._update_ingestion_result(map_obj, errors)
         elif errors:
             logger.warning(
-                "[MapXmlParserService]: Selective reparse of %s for '%s' (%d) hit %d error(s): %s",
-                sorted(handlers),
+                "[MapXmlParserService]: Re-running %s XML on '%s' (%d) hit %d error(s): %s",
+                XmlHandler.names(handlers),
                 map_obj.name,
                 map_obj.id,
                 len(errors),
@@ -116,8 +116,8 @@ class MapXmlParserService:
             )
 
         logger.info(
-            "[MapXmlParserService]: Completed parsing %s for '%s' (%d) in %.2fs.",
-            "all XML" if handlers is None else f"{sorted(handlers)} XML",
+            "[MapXmlParserService]: Parsed %s XML for '%s' (%d) in %.2fs.",
+            "all" if handlers is None else XmlHandler.names(handlers),
             map_obj.name,
             map_obj.id,
             perf_counter() - started,

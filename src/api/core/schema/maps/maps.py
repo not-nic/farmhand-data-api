@@ -15,7 +15,6 @@ from src.api.core.schema.mods.mod_desc import (
     ChangeLogResponse,
     DependencyResponse,
 )
-from src.api.core.schema.vehicles.vehicle import category_label, icon_uri
 from src.api.utils import display_name
 
 
@@ -92,8 +91,8 @@ class MapVehicleResponse(BaseModel):
             id=vehicle.id,
             name=display_name(vehicle.brand, base_name),
             brand=vehicle.brand,
-            category=category_label(vehicle),
-            image=icon_uri(vehicle),
+            category=vehicle.display_category,
+            image=vehicle.icon_uri,
         )
 
 

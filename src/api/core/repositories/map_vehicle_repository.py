@@ -24,7 +24,7 @@ class MapVehicleRepository(Repository[MapVehicle]):
         """
         return self.db.query(self.model).filter(self.model.map_id == map_id).all()
 
-    def replace_for_map(self, map_id: int, vehicles: list[MapVehicle]) -> list[MapVehicle]:
+    def set_starting_vehicles(self, map_id: int, vehicles: list[MapVehicle]) -> list[MapVehicle]:
         """
         Replace all starting vehicles of a map.
         :param map_id: The map to update, set on each new row.

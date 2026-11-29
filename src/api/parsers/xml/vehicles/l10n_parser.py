@@ -3,7 +3,7 @@ Parser for Farming Simulator l10n XML files (e.g. l10n_en.xml), used to give
 fill types and shop categories their in-game display text.
 """
 
-from src.api.constants import VehicleCategory
+from src.api.constants import FillTypeCategory, VehicleCategory
 from src.api.parsers.xml.base_parser import BaseXmlParser
 from src.api.utils import label_from_key
 
@@ -47,6 +47,16 @@ class L10n:
             or self.text(f"category_{key}")
             or label_from_key(key)
         )
+
+    @staticmethod
+    def fill_type_category(key: str) -> str:
+        """
+        The game has no l10n texts for fill type categories.
+        :param key: An upper-case fill type category, e.g. "AUGERWAGON".
+        :return: E.g. "Auger Wagon".
+        """
+        category = FillTypeCategory.from_key(key)
+        return category.value if category else label_from_key(key)
 
 
 class L10nXmlParser(BaseXmlParser[L10n]):

@@ -7,7 +7,7 @@ from datetime import datetime, timedelta
 from fastapi.exceptions import RequestValidationError
 from pydantic import ValidationError
 
-from src.api.constants import ContentType, IngestionStatus
+from src.api.constants import ContentType, IngestionStatus, OfficialDlcMod
 from src.api.core.db.models import Map
 
 
@@ -112,26 +112,58 @@ def is_past_retry_cooldown(map_obj: Map, cooldown_minutes: int) -> bool:
     return map_obj.ingestion_updated_at < cooldown_elapsed
 
 
+def official_dlc_mod_path(path: str) -> str | None:
+    """
+    Paths into an official DLC distributed as a mod (see OfficialDlcMod), e.g.
+    Precision Farming, rewritten with its pack name.
+
+    :param path: E.g. ".../mods/FS25_precisionFarming/vehicles/hawe/wps24TT/wps24TT.xml"
+        or "$moddir$FS25_precisionFarming/vehicles/hawe/wps24TT/wps24TT.xml".
+    :return: E.g. "precisionFarming/vehicles/hawe/wps24TT/wps24TT.xml", or None for any
+        other path, including other mods.
+    """
+    path = path.strip().replace("\\", "/")
+    if path.startswith("$moddir$"):
+        rest = path.removeprefix("$moddir$")
+    elif "/mods/" in path.lower():
+        rest = path[path.lower().index("/mods/") + len("/mods/"):]
+    else:
+        return None
+    folder, _, inner = rest.partition("/")
+    mod = OfficialDlcMod.from_folder(folder)
+    return f"{mod.pack}/{inner}" if mod and inner else None
+
+
 def normalise_config_path(path: str) -> str | None:
     """
     Normalise a Farming Simulator config path into a canonical vehicle key.
 
     Base game paths ("data/vehicles/...", "$data/vehicles/...", "vehicles/...") become
-    "vehicles/...", and DLC paths (absolute ".../pdlc/<pack>/vehicles/..." or
-    "$pdlcdir$<pack>/vehicles/...") become "pdlc/<pack>/vehicles/...".
+    "vehicles/...", and DLC paths (absolute ".../pdlc/<pack>/vehicles/...",
+    "$pdlcdir$<pack>/vehicles/..." or "$pdlc/<pack>/vehicles/...", as the FS25_StoreDump
+    mod writes them) become "pdlc/<pack>/vehicles/...". Packs that keep vehicles under
+    "<pack>/data/vehicles/..." get the same "pdlc/<pack>/vehicles/..." key, as do official
+    DLCs installed as mods (Precision Farming), e.g. "pdlc/precisionFarming/vehicles/...".
 
-    Mod content ("$moddir$", "$mapdir$", "/mods/") and anything not under a
+    Other mod content ("$moddir$", "$mapdir$", "/mods/") and anything not under a
     "vehicles/" segment is out of scope.
 
     :param path: A given path, e.g. "$data/vehicles/fendt/vario700/vario700.xml".
     :return: The canonical key, e.g. "vehicles/fendt/vario700/vario700.xml", or None if out of scope.
     """
     path = path.strip().replace("\\", "/")
-    if path.startswith(("$moddir$", "$mapdir$")) or "/mods/" in path.lower():
+    official = official_dlc_mod_path(path)
+    if official is None and (
+        path.startswith(("$moddir$", "$mapdir$")) or "/mods/" in path.lower()
+    ):
         return None
 
-    if path.startswith("$pdlcdir$"):
+    if official is not None:
+        dlc_path = official
+    elif path.startswith("$pdlcdir$"):
         dlc_path = path.removeprefix("$pdlcdir$")
+    elif path.startswith("$pdlc/"):
+        dlc_path = path.removeprefix("$pdlc/")
     elif "/pdlc/" in path:
         dlc_path = path.split("/pdlc/", 1)[1]
     else:
@@ -139,8 +171,12 @@ def normalise_config_path(path: str) -> str | None:
 
     if dlc_path is not None:
         segments = dlc_path.split("/")
+        # Some packs (Pumps & Hoses, Straw Harvest) nest content under "<pack>/data/";
+        # their vehicles get the same key shape as every other DLC's.
+        if len(segments) > 3 and segments[1] == "data" and segments[2] == "vehicles":
+            segments.pop(1)
         if len(segments) > 2 and segments[1] == "vehicles":
-            return f"pdlc/{dlc_path}"
+            return "pdlc/" + "/".join(segments)
         return None
 
     for prefix in ("$data/", "data/"):

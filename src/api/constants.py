@@ -2,6 +2,8 @@
 Module containing Enums used within the Farmhand application.
 """
 
+from collections.abc import Iterable
+
 from strenum import StrEnum
 
 
@@ -99,6 +101,14 @@ class XmlHandler(StrEnum):
     INFO_LAYERS = "info_layers"
     FARMLANDS = "farmlands"
 
+    @staticmethod
+    def names(handlers: Iterable[XmlHandler]) -> str:
+        """
+        :param handlers: XML handlers, e.g. {XmlHandler.VEHICLES, XmlHandler.MAPS}.
+        :return: Their values for log messages, e.g. "maps, vehicles".
+        """
+        return ", ".join(sorted(handler.value for handler in handlers))
+
 
 class AssetType(StrEnum):
     """
@@ -147,6 +157,85 @@ class IgnoredFillType(StrEnum):
     """
 
     AIR = "AIR"
+
+
+class ConsumableFillType(StrEnum):
+    """
+    A vehicle's own consumables, not counted as cargo.
+    """
+
+    DIESEL = "DIESEL"
+    DEF = "DEF"
+    ELECTRICCHARGE = "ELECTRICCHARGE"
+    METHANE = "METHANE"
+
+
+class FillTypeCategory(StrEnum):
+    """
+    Fill type category names that can't be derived from the key; there are no l10n texts.
+    """
+
+    AUGERWAGON = "Auger Wagon"
+    FORAGEHARVESTER = "Forage Harvester"
+    FORAGEWAGON = "Forage Wagon"
+    LOADINGVEHICLE = "Loading Vehicle"
+    MANURESPREADER = "Manure Spreader"
+    MANURESPREADER_ORCHARDS = "Orchard Manure Spreader"
+    MIXERWAGON = "Mixer Wagon"
+    ROOTCROP_BELT = "Root Crop Belt"
+    SILAGETRAILER = "Silage Trailer"
+    SLURRYTANK = "Slurry Tank"
+    TOPLIFTINGHARVESTER = "Top Lifting Harvester"
+
+    @classmethod
+    def from_key(cls, key: str) -> FillTypeCategory | None:
+        """
+        :param key: A fill type category, ignoring case, e.g. "augerWagon".
+        :return: The matching category, or None if its name derives from the key.
+        """
+        return cls.__members__.get(key.upper())
+
+
+class OfficialDlcMod(StrEnum):
+    """
+    Official DLCs installed as mods rather than pdlc packs, by mod folder name.
+    """
+
+    PRECISION_FARMING = "FS25_precisionFarming"
+
+    @classmethod
+    def from_folder(cls, folder: str) -> OfficialDlcMod | None:
+        """
+        :param folder: A mod folder name, ignoring case, e.g. "FS25_precisionFarming".
+        :return: The matching official DLC, or None for any other mod.
+        """
+        folder = folder.lower()
+        return next((mod for mod in cls if mod.value.lower() == folder), None)
+
+    @property
+    def pack(self) -> str:
+        """
+        :return: The pack name used in config path keys, e.g. "precisionFarming".
+        """
+        return self.value.removeprefix("FS25_")
+
+
+class ExcludedVehicleFolder(StrEnum):
+    """
+    Folders under vehicles/ holding items that aren't shop vehicles, e.g. trains.
+    """
+
+    TRAIN = "train"
+
+
+class ExcludedVehicleType(StrEnum):
+    """
+    Vehicle types that aren't shop vehicles, found in an item's function keys,
+    e.g. "$l10n_function_sportBoat".
+    """
+
+    BOAT = "boat"
+    VESSEL = "vessel"
 
 
 class VehicleCategory(StrEnum):
@@ -262,14 +351,6 @@ class VehicleCategory(StrEnum):
     WOODCHIPPERS = "Wood Chippers"
     WOODTRANSPORT = "Wood Transport"
 
-    @property
-    def slug(self) -> str:
-        """
-        :return: The slug for this category, e.g. "medium_tractors".
-        """
-        words = "".join(c if c.isalnum() else " " for c in self.value.lower()).split()
-        return "_".join(words)
-
     @classmethod
     def from_key(cls, key: str) -> VehicleCategory | None:
         """
@@ -286,3 +367,11 @@ class VehicleCategory(StrEnum):
         """
         slug = slug.lower()
         return next((category for category in cls if category.slug == slug), None)
+
+    @property
+    def slug(self) -> str:
+        """
+        :return: The slug for this category, e.g. "medium_tractors".
+        """
+        words = "".join(c if c.isalnum() else " " for c in self.value.lower()).split()
+        return "_".join(words)

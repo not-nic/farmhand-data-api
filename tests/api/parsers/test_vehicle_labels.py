@@ -25,7 +25,7 @@ from src.api.parsers.xml.vehicles.store_configurations_parser import (
 )
 from src.api.parsers.xml.vehicles.vehicle_xml_parser import VehicleXmlParser
 from src.api.services.vehicles.vehicle_service import VehicleService
-from src.api.utils import display_name, label_from_key, strip_dlc_prefix
+from src.api.utils import display_name, label_from_key, normalise_config_path, strip_dlc_prefix
 
 
 class TestVehicleLabels:
@@ -199,8 +199,45 @@ class TestVehicleLabels:
         )
         assert FillUnitConfigurationResponseModel.model_validate(fill_unit).model_dump() == {
             "name": None, "price": 0,
-            "fill_units": [{"fill_types": ["Solid Fertilizer"], "capacity": 1250.0}],
+            "fill_units": [
+                {"fill_types": ["Solid Fertilizer"], "fill_type_categories": [], "capacity": 1250.0}
+            ],
         }
+
+    def test_fill_unit_response_returns_fill_type_category_labels(self):
+        fill_unit = VehicleFillUnitConfiguration(
+            index=2, name=None, price=0,
+            fill_units=[{"fill_types": [], "capacity": 22500.0,
+                         "fill_type_categories": [{"key": "AUGERWAGON", "label": "Auger Wagon"}]}],
+        )
+        [unit] = FillUnitConfigurationResponseModel.model_validate(fill_unit).model_dump()["fill_units"]
+        assert unit["fill_type_categories"] == ["Auger Wagon"]
+
+    def test_parser_reads_trailer_fill_type_categories(self):
+        """
+        Trailers name fill type categories instead of fill types. Units with no capacity,
+        like a bale trailer configuration's, hold nothing and are dropped.
+        """
+        xml = b"""<vehicle type="trailer"><fillUnit><fillUnitConfigurations>
+            <fillUnitConfiguration><fillUnits>
+                <fillUnit fillTypeCategories="BULK" capacity="0"/>
+            </fillUnits></fillUnitConfiguration>
+            <fillUnitConfiguration><fillUnits>
+                <fillUnit fillTypeCategories="bulk" capacity="22500"/>
+                <fillUnit fillTypes="BALE_TWINE"/>
+            </fillUnits></fillUnitConfiguration>
+        </fillUnitConfigurations></fillUnit></vehicle>"""
+
+        [config] = VehicleXmlParser().parse(xml).fill_unit_configurations
+
+        assert config.index == 2
+        assert [(u.fill_types, u.fill_type_categories, u.capacity) for u in config.fill_units] == [
+            ([], ["BULK"], 22500.0)
+        ]
+
+    def test_fill_type_category_labels(self):
+        assert L10n.fill_type_category("AUGERWAGON") == "Auger Wagon"
+        assert L10n.fill_type_category("BULK") == "Bulk"
 
     def test_map_vehicle_image_is_none_until_icon_ingested(self, map_vehicle, icon):
         icon.is_ingested = False
@@ -238,6 +275,44 @@ class TestVehicleLabels:
                                  fill_units=[FillUnitModel(fill_types=["DIESEL"], capacity=400)])],
         )
         assert fills[0].name == "Plastic" and fills[0].fill_units[0].fill_types == ["DIESEL"]
+
+    @pytest.mark.parametrize(
+        ("path", "expected"),
+        [
+            # As the FS25_StoreDump mod writes DLC store images.
+            ("$pdlc/fishPack/vehicles/ropa/keiler2/store_a.png", "pdlc/fishPack/vehicles/ropa/keiler2/store_a.png"),
+            ("$pdlcdir$fishPack/vehicles/a/a.xml", "pdlc/fishPack/vehicles/a/a.xml"),
+            ("C:/Steam/Farming Simulator 25/pdlc/fishPack/vehicles/a/a.xml", "pdlc/fishPack/vehicles/a/a.xml"),
+            ("$data/vehicles/fendt/vario700/vario700.xml", "vehicles/fendt/vario700/vario700.xml"),
+            ("$pdlc/fishPack/objects/pallets/a/a.xml", None),
+            # Pumps & Hoses and Straw Harvest nest their content under "<pack>/data/".
+            (
+                "C:/Steam/Farming Simulator 25/pdlc/pumpsAndHosesPack/data/vehicles/schouten/ac115/ac115.xml",
+                "pdlc/pumpsAndHosesPack/vehicles/schouten/ac115/ac115.xml",
+            ),
+            (
+                "$pdlc/pumpsAndHosesPack/data/vehicles/schouten/ac115/store_ac115.png",
+                "pdlc/pumpsAndHosesPack/vehicles/schouten/ac115/store_ac115.png",
+            ),
+            ("$pdlcdir$strawHarvestPack/data/vehicles/krone/premos5000/premos5000.xml",
+             "pdlc/strawHarvestPack/vehicles/krone/premos5000/premos5000.xml"),
+            ("$pdlc/pumpsAndHosesPack/data/placeables/pump/pump.xml", None),
+            # Precision Farming is an official DLC installed as a mod; other mods stay out.
+            (
+                "C:/Users/x/Documents/My Games/FarmingSimulator2025/mods/FS25_precisionFarming/vehicles/hawe/wps24TT/wps24TT.xml",
+                "pdlc/precisionFarming/vehicles/hawe/wps24TT/wps24TT.xml",
+            ),
+            (
+                "$moddir$FS25_precisionFarming/vehicles/johnDeere/r975i/store_r975i.png",
+                "pdlc/precisionFarming/vehicles/johnDeere/r975i/store_r975i.png",
+            ),
+            ("$moddir$FS25_precisionFarming/placeables/station/station.xml", None),
+            ("C:/Users/x/Documents/My Games/FarmingSimulator2025/mods/FS25_Tractor/vehicles/a/a.xml", None),
+            ("$moddir$FS25_x/vehicles/a/a.xml", None),
+        ],
+    )
+    def test_normalise_config_path(self, path, expected):
+        assert normalise_config_path(path) == expected
 
     def test_strip_dlc_prefix(self):
         assert strip_dlc_prefix("pdlc/skyAgriculturePack/vehicles/a/b/b.xml") == "vehicles/a/b/b.xml"
