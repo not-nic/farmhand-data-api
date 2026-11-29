@@ -24,9 +24,9 @@ def generate_vehicle_assets() -> None:
 
 def ingest_vehicle_bundle(key: str) -> None:
     """
-    Background task to ingest a vehicle bundle from the ingest bucket. Runs in its own
+    Background task to ingest a vehicle bundle from the resources bucket. Runs in its own
     session, since the request's session is closed once the response is sent.
-    :param key: The bundle's object key in the ingest bucket.
+    :param key: The bundle's object key in the resources bucket.
     """
     with db_session() as db:
         try:

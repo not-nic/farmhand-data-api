@@ -81,6 +81,15 @@ def get_filename_from_url(file_url: str) -> str:
     return file_url.split("/")[-1]
 
 
+def bucket_from_s3_uri(uri: str) -> str:
+    """
+    Extract the bucket name from a full S3 URI.
+    :param uri: S3 URI e.g. 's3://farmhand-assets/123/assets/icon.png'.
+    :return: The bucket name, e.g. 'farmhand-assets'.
+    """
+    return uri.strip().strip('"').split("/", 3)[2]
+
+
 def key_from_s3_uri(uri: str) -> str:
     """
     Extract the object key from a full S3 URI.

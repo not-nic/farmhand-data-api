@@ -21,7 +21,7 @@ class TestAssetIngestionService:
     @pytest.fixture
     def service(self, db, mocker) -> AssetIngestionService:
         assets_service = mocker.MagicMock()
-        assets_service.ingest_bucket.build_uri.side_effect = lambda key: f"s3://ingest/{key}"
+        assets_service.resources_bucket.build_uri.side_effect = lambda key: f"s3://resources/{key}"
         return AssetIngestionService(db, assets_service=assets_service)
 
     @staticmethod
@@ -42,7 +42,7 @@ class TestAssetIngestionService:
         service.process_vehicle_assets()
 
         service.assets_service.convert_and_store.assert_called_once_with(
-            source_uri="s3://ingest/vehicles/fendt/vario700/store_vario700.dds",
+            source_uri="s3://resources/vehicles/fendt/vario700/store_vario700.dds",
             asset_key="vehicles/fendt/vario700/store_vario700.png",
             output_format="png",
             content_type=ContentType.PNG,

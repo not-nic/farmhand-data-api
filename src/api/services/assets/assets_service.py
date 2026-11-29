@@ -30,6 +30,7 @@ class AssetsService:
         self.asset_repository = AssetRepository(db)
         self.image_converter = ImageConverterService()
         self.ingest_bucket = AwsService()
+        self.resources_bucket = AwsService(bucket_name=settings.AWS_S3_RESOURCES_BUCKET_NAME)
         self.assets_bucket = AwsService(bucket_name=settings.AWS_S3_ASSETS_BUCKET_NAME)
 
         # A bit of a workaround to ensure that the pre-signed URL generation includes

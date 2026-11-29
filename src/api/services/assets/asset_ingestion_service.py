@@ -96,7 +96,7 @@ class AssetIngestionService:
         """
         return partial(
             self.assets_service.convert_and_store,
-            source_uri=self.assets_service.ingest_bucket.build_uri(asset.filename),
+            source_uri=self.assets_service.resources_bucket.build_uri(asset.filename),
             asset_key=key_from_s3_uri(asset.asset_uri),
             output_format=self.VEHICLE_OUTPUT_FORMAT,
             content_type=ContentType.PNG,

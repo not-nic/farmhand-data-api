@@ -1,6 +1,6 @@
 """
 Module containing unit tests for ingesting a vehicle bundle (built by farmhand-vehicle-scraper)
-from the ingest bucket.
+from the resources bucket.
 """
 
 import json
@@ -105,7 +105,8 @@ class TestVehicleBundle:
             service.ingest_bundle(b"not a zip")
 
     def test_ingest_from_bucket_reads_the_object(self, service, mock_s3, bundle, mocker):
-        client, bucket = mock_s3
+        client, _ = mock_s3
+        bucket = settings.AWS_S3_RESOURCES_BUCKET_NAME
         key = f"{VehicleService.BUNDLE_PREFIX}vehicles-1.4.1.zip"
         client.put_object(Bucket=bucket, Key=key, Body=bundle)
         ingest_bundle = mocker.patch.object(service, "ingest_bundle")
@@ -115,7 +116,8 @@ class TestVehicleBundle:
         ingest_bundle.assert_called_once_with(bundle)
 
     def test_resolve_explicit_key(self, service, mock_s3):
-        client, bucket = mock_s3
+        client, _ = mock_s3
+        bucket = settings.AWS_S3_RESOURCES_BUCKET_NAME
         key = f"{VehicleService.BUNDLE_PREFIX}vehicles-1.4.1.zip"
         client.put_object(Bucket=bucket, Key=key, Body=b"zip")
 
@@ -127,7 +129,7 @@ class TestVehicleBundle:
 
     def test_resolve_defaults_to_the_newest_bundle(self, service, mocker):
         latest = mocker.patch.object(
-            service.ingest_bucket, "get_latest_key", return_value="vehicle-bundles/b.zip"
+            service.resources_bucket, "get_latest_key", return_value="vehicle-bundles/b.zip"
         )
 
         assert service.resolve_bundle_key() == "vehicle-bundles/b.zip"

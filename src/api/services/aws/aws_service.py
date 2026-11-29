@@ -19,7 +19,7 @@ from mypy_boto3_s3.type_defs import ObjectIdentifierTypeDef
 from src.api.adapters import IteratorAsFileObj
 from src.api.core.config import settings
 from src.api.core.logger import logger
-from src.api.utils import extension_to_content_type, key_from_s3_uri
+from src.api.utils import bucket_from_s3_uri, extension_to_content_type, key_from_s3_uri
 
 TRANSFER_CONFIG = TransferConfig(
     multipart_threshold=64 * 1024 * 1024,
@@ -95,19 +95,21 @@ class AwsService:
 
     def get_content_from_uri(self, uri: str) -> bytes:
         """
-        Fetch the raw content of an S3 object directly from its S3 URI.
+        Fetch the raw content of an S3 object directly from its S3 URI, using
+        the bucket named in the URI.
         :param uri: The S3 URI e.g. 's3://farmhand-map-ingest/359448/FS25_Am_MLK/config/modDesc.xml'
         :return: Raw bytes of the object.
         """
+        bucket = bucket_from_s3_uri(uri)
         key = key_from_s3_uri(uri)
         try:
-            response = self.s3.get_object(Bucket=self.bucket, Key=key)
+            response = self.s3.get_object(Bucket=bucket, Key=key)
             return response["Body"].read()
         except self.s3.exceptions.NoSuchKey:
-            logger.warning("No object found for '%s' in %s.", uri, self.bucket)
+            logger.warning("No object found for '%s'.", uri)
             raise
         except ClientError as exc:
-            logger.warning("Failed to get content for '%s' from %s: %s", uri, self.bucket, exc)
+            logger.warning("Failed to get content for '%s': %s", uri, exc)
             raise
 
     def upload_object(self, file_obj: bytes, mod_id: int, file_name: str) -> str:
