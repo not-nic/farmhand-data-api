@@ -16,11 +16,8 @@ class StoreItemsXmlParser(BaseXmlParser[list[StoreItemModel]]):
 
     def parse(self, content: bytes) -> list[StoreItemModel]:
         """
-        Parse storeItems XML bytes and return the in-scope vehicle items.
-
-        Items flagged as mods (except official DLCs distributed as mods, e.g. Precision
-        Farming), items that are not vehicles (placeables, animals, etc.), and trains,
-        wagons and boats (see is_excluded) are dropped.
+        Parse storeItems XML bytes into base game and DLC vehicles.
+        Mods, non-vehicles and excluded vehicles (see is_excluded) are dropped.
 
         :param content: Raw bytes of the storeItems XML file.
         :return: List of parsed StoreItemModel.

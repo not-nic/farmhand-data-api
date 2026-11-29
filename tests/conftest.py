@@ -16,11 +16,15 @@ from moto import mock_aws
 from mypy_boto3_s3.client import S3Client
 
 from main import app
+from src.api.constants import IngestionStatus
 from src.api.core.config import settings
 from src.api.core.db.db_setup import SessionLocal, engine
+from src.api.core.db.models import Map
 from src.api.core.db.models._model_base import SqlAlchemyBase
+from src.api.core.schema.maps import MapModel
 from src.api.core.schema.mods import ModDetailModel
 from src.api.services.file_parser_service import ExtractedZip, FileParserService
+from src.api.services.maps.map_service import MapService
 from src.api.services.modhub_service import ModHubService
 from tests.utils import load_test_resource
 
@@ -110,6 +114,32 @@ def mod_detail():
         file_url="https://mod-download.com/custom-map-1.zip",
         zip_filename="custom-map-1.zip",
     )
+
+
+@pytest.fixture
+def make_map(db, mod_detail) -> Callable[..., Map]:
+    """
+    Fixture factory to create a map from mod_detail in a given state.
+    :param db: Database session fixture.
+    :param mod_detail: Mod detail fixture.
+    :return: A callable taking the map's ingestion_status, optional id / name
+        overrides and any other Map fields, returning the created Map.
+    """
+    map_service = MapService(db)
+
+    def _make_map(
+            ingestion_status: IngestionStatus = IngestionStatus.EXTRACTED,
+            *,
+            map_id: int | None = None,
+            name: str | None = None,
+            **fields,
+    ) -> Map:
+        overrides = {"id": map_id, "name": name}
+        detail = mod_detail.model_copy(update={k: v for k, v in overrides.items() if v is not None})
+        map_obj = map_service.create_map(MapModel(**detail.model_dump()))
+        return map_service.update_map(map_obj, ingestion_status=ingestion_status, **fields)
+
+    return _make_map
 
 
 @pytest.fixture

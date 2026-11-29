@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8" standalone="no" ?>
-<map width="2048" height="2048" imageFilename="maps/Mechet_overview.dds"  mapFieldColor="0.246 0.159 0.102" mapGrassFieldColor="0.102 0.178 0.084" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../shared/maps/config/schema/mission00.xsd">
-    <filename>maps/mechet.i3d</filename>
+<map width="2048" height="2048" imageFilename="maps/overview.dds"  mapFieldColor="0.246 0.159 0.102" mapGrassFieldColor="0.102 0.178 0.084" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../shared/maps/config/schema/mission00.xsd">
+    <filename>maps/map.i3d</filename>
 
     <farmlands filename="maps/config/farmlands.xml" />
     <fields filename="maps/config/fields.xml" />

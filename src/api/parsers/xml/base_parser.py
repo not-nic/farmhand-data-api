@@ -61,6 +61,30 @@ class BaseXmlParser[T](ABC):
         element = root.find(tag)
         return element.get(attr) if element is not None else None
 
+    @staticmethod
+    def _to_int(value: str | None) -> int | None:
+        """
+        Convert a numeric string to a rounded int.
+        :param value: A numeric string, e.g. "203" or "53.5".
+        :return: The rounded int, or None if missing or not numeric.
+        """
+        try:
+            return round(float(value)) if value not in (None, "") else None
+        except ValueError:
+            return None
+
+    @staticmethod
+    def _to_float(value: str | None) -> float | None:
+        """
+        Convert a numeric string to a float.
+        :param value: A numeric string, e.g. "6" or "6.895".
+        :return: The float, or None if missing or not numeric.
+        """
+        try:
+            return float(value) if value not in (None, "") else None
+        except ValueError:
+            return None
+
     @abstractmethod
     def parse(self, content: bytes) -> T:
         """

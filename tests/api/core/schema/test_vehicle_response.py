@@ -13,7 +13,7 @@ from src.api.core.schema.vehicles import VehicleResponseModel
 @pytest.fixture
 def vehicle() -> Vehicle:
     """
-    A Lemken Kredo with no specs set.
+    A fixture of an implement with no specs set.
     """
     return Vehicle(
         id=uuid4(),

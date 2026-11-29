@@ -63,16 +63,11 @@ class MapXmlParserService:
 
     def parse_map(self, map_obj: Map, handlers: Collection[XmlHandler] | None = None) -> None:
         """
-        Run registered handlers against a single map, each handler should be
-        independent of each other so that a failure does not stop others
-        from processing.
+        Run the registered handlers against a map. A failing handler doesn't stop the others.
 
         :param map_obj: The map to parse.
-        :param handlers: If given, only run the handlers whose key is in this
-            collection, in their registered order, and leave the map's
-            ingestion_status untouched — intended for a targeted, selective
-            re-run rather than a full parse. If omitted, every registered
-            handler runs and the ingestion_status is updated as normal.
+        :param handlers: Only run these handlers and leave the ingestion_status unchanged.
+            If omitted, every handler runs and the ingestion_status is updated.
         """
         started = perf_counter()
         errors: list[str] = []

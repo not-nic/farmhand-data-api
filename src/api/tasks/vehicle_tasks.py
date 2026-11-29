@@ -8,7 +8,7 @@ from zipfile import BadZipFile
 from src.api.core.db.db_setup import db_session
 from src.api.core.exceptions import VehicleBundleError
 from src.api.core.logger import logger
-from src.api.services.vehicles.vehicle_asset_ingestion_service import VehicleAssetIngestionService
+from src.api.services.assets.asset_ingestion_service import AssetIngestionService
 from src.api.services.vehicles.vehicle_service import VehicleService
 
 
@@ -19,7 +19,7 @@ def generate_vehicle_assets() -> None:
     """
     with db_session() as db:
         logger.debug("[VEHICLE TASKS]: Generating pending vehicle assets.")
-        VehicleAssetIngestionService(db).process_pending()
+        AssetIngestionService(db).process_vehicle_assets()
 
 
 def ingest_vehicle_bundle(key: str) -> None:

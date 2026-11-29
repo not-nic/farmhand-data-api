@@ -170,17 +170,13 @@ class MapIngestionService:
             handlers: Collection[XmlHandler] | None = None,
     ) -> None:
         """
-        Manually reingest a map, optionally starting from a later stage.
+        Manually reingest a map from a given stage.
 
         :param map_id: The ModHub ID of the map to reingest.
-        :param stage: Which stage to start the reingest from.
-        :param handlers: If given, only re-run these XML handlers instead of every
-            handler in the 'EXTRACTED' stage, and only reset the downstream
-            ingestion state (info layers/farmlands) owned by a selected handler.
-            Only valid when stage is 'EXTRACTED'.
-        :raises ValueError: If no map with the given ID exists, from_stage isn't
-            a supported starting point, or handlers is given with a stage other
-            than 'EXTRACTED'.
+        :param stage: The stage to start the reingest from.
+        :param handlers: Only re-run these XML handlers, requires stage 'EXTRACTED'.
+        :raises ValueError: If the map doesn't exist, the stage isn't supported, or
+            handlers are given with a stage other than 'EXTRACTED'.
         """
         if stage not in self.VALID_STAGES:
             raise ValueError(f"Cannot reingest from stage '{stage.value}'.")
@@ -257,19 +253,13 @@ class MapIngestionService:
             handlers: Collection[XmlHandler] | None = None,
     ) -> None:
         """
-        Reset every map to a given stage for the scheduled pipeline to
-        retry, rather than reprocessing sequentially here. If handlers are
-        given, there's no status to reset the maps to — a status alone
-        can't express "just re-run vehicles" — so each map is reprocessed
-        directly instead.
+        Reset every map to a given stage for the scheduler to pick up.
+        With handlers, each map is re-parsed immediately instead.
 
-        :param stage: Which stage to reset every map to, or reprocess from.
-        :param handlers: If given, only re-run these XML handlers (and their
-            matching downstream reset) against every map that has a
-            data_uri, processing each one immediately rather than resetting
-            its status for the scheduler. Only valid when stage is 'EXTRACTED'.
-        :raises ValueError: If from_stage isn't a supported starting point, or
-            handlers is given with a stage other than 'EXTRACTED'.
+        :param stage: The stage to reset every map to.
+        :param handlers: Only re-run these XML handlers, requires stage 'EXTRACTED'.
+        :raises ValueError: If the stage isn't supported, or handlers are given
+            with a stage other than 'EXTRACTED'.
         """
         if stage not in self.VALID_STAGES:
             raise ValueError(f"Cannot reingest from stage '{stage.value}'.")
@@ -346,15 +336,10 @@ class MapIngestionService:
             handlers: Collection[XmlHandler] | None = None,
     ) -> None:
         """
-        Reset the ingestion state of anything derived from this map's
-        GRLE/geometry data, so the async conversion and geometry jobs
-        reprocess it against the freshly re-extracted files rather than
-        skipping it as already done.
+        Reset the info layers and farmlands of a map so their jobs reprocess them.
 
         :param map_obj: The map that was just reparsed.
-        :param handlers: If given, only reset info layers when INFO_LAYERS is
-            selected, and only reset farmlands when FARMLANDS is selected.
-            If omitted, both are reset.
+        :param handlers: Only reset the data owned by these handlers. If omitted, both are reset.
         """
         if handlers is None or XmlHandler.INFO_LAYERS in handlers:
             for info_layer in self.info_layer_repository.get_by_map_id(map_obj.id):

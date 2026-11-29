@@ -73,14 +73,3 @@ class StoreConfigurationsXmlParser(
             for option in item.findall(f"configuration[@name='{name}']/option")
             if option.get("index")
         ]
-
-    @staticmethod
-    def _to_int(value: str | None) -> int | None:
-        """
-        :param value: A numeric string.
-        :return: The rounded integer, or None if missing / not numeric.
-        """
-        try:
-            return round(float(value)) if value not in (None, "") else None
-        except ValueError:
-            return None

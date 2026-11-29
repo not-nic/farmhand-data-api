@@ -47,10 +47,8 @@ class VehicleRepository(Repository[Vehicle]):
 
     def upsert_by_config_path(self, incoming: Vehicle, *, commit: bool = True) -> Vehicle:
         """
-        Upsert a vehicle keyed by its config_path.
+        Upsert a vehicle by config_path, only updating columns set on ``incoming``.
 
-        When a vehicle with the same config_path exists, only the columns explicitly
-        set on ``incoming`` are copied onto it, so unset columns keep their stored value.
         :param incoming: A transient Vehicle holding the new data, including config_path.
         :param commit: Commit immediately, if False the row is only flushed.
         :return: The created or updated Vehicle.
@@ -81,10 +79,9 @@ class VehicleRepository(Repository[Vehicle]):
         commit: bool = True,
     ) -> Vehicle:
         """
-        Sync the motor and fill unit configurations of a vehicle, keyed by index.
+        Sync the motor and fill unit configurations of a vehicle by index.
+        Rows are updated in place so map_vehicles references stay valid.
 
-        Existing rows are updated in place (so ids referenced by map_vehicles stay
-        stable), new indexes are added, and only indexes that no longer exist are deleted.
         :param vehicle: The vehicle to update.
         :param motors: Kwargs for each VehicleMotorConfiguration (index, name, hp, ...).
         :param fill_units: Kwargs for each VehicleFillUnitConfiguration (index, name, ...).

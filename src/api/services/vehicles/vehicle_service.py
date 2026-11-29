@@ -5,6 +5,7 @@ and for ingesting the vehicle catalogue from a vehicle bundle in the ingest buck
 
 import json
 from collections import defaultdict
+from functools import partial
 from io import BytesIO
 from uuid import UUID
 from xml.etree.ElementTree import ParseError
@@ -45,6 +46,7 @@ class VehicleService:
     # Bundles built by farmhand-vehicle-scraper are uploaded here, in the ingest bucket.
     # Not "vehicles/", which holds the raw .dds store images registered during ingest.
     BUNDLE_PREFIX = "vehicle-bundles/"
+    # Must match farmhand-vehicle-scraper's manifest format_version.
     BUNDLE_FORMAT_VERSION = 1
 
     def __init__(
@@ -154,8 +156,8 @@ class VehicleService:
 
     def ingest_bundle(self, bundle: bytes) -> VehicleIngestResult:
         """
-        Ingest a bundle built by farmhand-vehicle-scraper. The store items, store
-        configurations and l10n XMLs sit at the root, the bundle itself is the vehicles archive.
+        Ingest a vehicle bundle built by farmhand-vehicle-scraper.
+
         :param bundle: Raw bytes of the bundle .zip.
         :return: A summary of the ingest.
         :raises VehicleBundleError: If the bundle is an unsupported format or has no store items.
@@ -172,22 +174,11 @@ class VehicleService:
                     raise VehicleBundleError(f"Unsupported vehicle bundle format_version {version}.")
                 game_version = manifest.get("game_version")
 
-            def root_file(prefix: str) -> bytes | None:
-                name = next(
-                    (
-                        name
-                        for name in sorted(names)
-                        if "/" not in name and name.startswith(f"{prefix}_") and name.endswith(".xml")
-                    ),
-                    None,
-                )
-                return zf.read(name) if name else None
-
-            store_items = root_file("storeItems")
+            store_items = self._read_root_file(zf, "storeItems")
             if store_items is None:
                 raise VehicleBundleError("Vehicle bundle has no storeItems_<lang>.xml.")
-            l10n = root_file("l10n")
-            store_configurations = root_file("storeConfigurations")
+            l10n = self._read_root_file(zf, "l10n")
+            store_configurations = self._read_root_file(zf, "storeConfigurations")
 
         result = self.ingest(store_items, bundle, l10n, store_configurations)
         return result.model_copy(update={"game_version": game_version})
@@ -200,15 +191,12 @@ class VehicleService:
         store_configurations: bytes | None = None,
     ) -> VehicleIngestResult:
         """
-        Ingest the vehicle catalogue. The store items file decides which vehicles
-        exist, the optional archive adds type, image and configurations.
+        Ingest the vehicle catalogue from the store items, adding details from the other files.
 
         :param store_items: Raw bytes of a storeItems XML file.
         :param archive: Raw bytes of a .zip of vehicle XML files, if any.
         :param l10n: Raw bytes of the game's l10n XML for display labels, if any.
-            Without it labels fall back to key-derived labels.
-        :param store_configurations: Raw bytes of a storeConfigurations XML, if any. Its
-            translated motor and fill unit option names and prices win over the vehicle XML.
+        :param store_configurations: Raw bytes of a storeConfigurations XML, if any.
         :return: A summary of the ingest.
         :raises ParseError: If any of the XML files are not valid XML.
         :raises BadZipFile: If the archive is not a valid zip.
@@ -284,13 +272,9 @@ class VehicleService:
 
     def _register_store_image(self, vehicle: Vehicle, archive: ZipFile) -> int:
         """
-        Upload a vehicle's raw store image to the ingest bucket and register an
-        icon asset for the conversion job. Nothing is uploaded when the image is
-        already registered and ingested at the same URI.
+        Upload a vehicle's store image and register an icon asset for conversion.
+        DLC icons are stored under the root "vehicles/" path, e.g. "vehicles/a/store_a.png".
 
-        Base game and DLC icons share one "vehicles/..." tree in the assets bucket, the
-        same layout as the bundle, e.g. "pdlc/<pack>/vehicles/a/store_a.png" is stored
-        as "vehicles/a/store_a.png".
         :param vehicle: The upserted vehicle, with its source image path set.
         :param archive: The open vehicles archive containing the .dds images.
         :return: 1 if an asset was registered, else 0 (no image in the archive).
@@ -416,7 +400,53 @@ class VehicleService:
         return next((name for name in names if name.lower() == lowered), None)
 
     @staticmethod
-    def _parse_archive(archive: bytes) -> tuple[dict[str, VehicleXmlModel], int]:
+    def _read_root_file(archive: ZipFile, prefix: str) -> bytes | None:
+        """
+        Read the first root-level "<prefix>_<lang>.xml" file of an archive.
+        :param archive: The open zip archive.
+        :param prefix: The file prefix, e.g. "storeItems".
+        :return: The file's bytes, or None if the archive has none.
+        """
+        name = next(
+            (
+                name
+                for name in sorted(archive.namelist())
+                if "/" not in name and name.startswith(f"{prefix}_") and name.endswith(".xml")
+            ),
+            None,
+        )
+        return archive.read(name) if name else None
+
+    @staticmethod
+    def _index_archive(archive: ZipFile) -> dict[str, str]:
+        """
+        Index an archive's XML entries by canonical config path.
+        :param archive: The open zip archive.
+        :return: Entry names keyed by canonical config path.
+        """
+        index: dict[str, str] = {}
+        for name in archive.namelist():
+            if not name.lower().endswith(".xml"):
+                continue
+            path = normalise_config_path(name)
+            if path is not None:
+                index[path] = name
+        return index
+
+    @staticmethod
+    def _read_config(archive: ZipFile, index: dict[str, str], path: str) -> bytes | None:
+        """
+        Read a vehicle XML from an archive, e.g. a reskin's parent.
+        :param archive: The open zip archive.
+        :param index: Entry names keyed by canonical config path.
+        :param path: The canonical config path; DLC paths fall back to their root "vehicles/" path.
+        :return: The XML's bytes, or None if it isn't in the archive.
+        """
+        entry = index.get(path) or index.get(strip_dlc_prefix(path))
+        return archive.read(entry) if entry else None
+
+    @classmethod
+    def _parse_archive(cls, archive: bytes) -> tuple[dict[str, VehicleXmlModel], int]:
         """
         Parse every vehicle XML in a zip archive, resolving reskin parents within it.
         :param archive: Raw bytes of the zip archive.
@@ -428,18 +458,8 @@ class VehicleService:
         failures = 0
 
         with ZipFile(BytesIO(archive)) as zf:
-            index: dict[str, str] = {}
-            for name in zf.namelist():
-                if not name.lower().endswith(".xml"):
-                    continue
-                path = normalise_config_path(name)
-                if path is not None:
-                    index[path] = name
-
-            def resolve(path: str) -> bytes | None:
-                entry = index.get(path) or index.get(strip_dlc_prefix(path))
-                return zf.read(entry) if entry else None
-
+            index = cls._index_archive(zf)
+            resolve = partial(cls._read_config, zf, index)
             for path, entry in index.items():
                 try:
                     parsed[path] = parser.parse(zf.read(entry), resolve)

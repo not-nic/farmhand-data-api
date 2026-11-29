@@ -90,9 +90,7 @@ class IngestionStatus(StrEnum):
 
 class XmlHandler(StrEnum):
     """
-    The XML handlers that run as part of the 'EXTRACTED' parse stage, in
-    the order they're registered in MapXmlParserService. Used to select a
-    subset of handlers to re-run on a reingest, e.g. just 'vehicles'.
+    XML handlers run in the 'EXTRACTED' stage, used to re-run a subset on a reingest.
     """
 
     MOD_DESC = "mod_desc"
@@ -218,6 +216,33 @@ class OfficialDlcMod(StrEnum):
         :return: The pack name used in config path keys, e.g. "precisionFarming".
         """
         return self.value.removeprefix("FS25_")
+
+
+class DlcPathPrefix(StrEnum):
+    """
+    Prefixes of DLC config paths, followed by the pack name.
+    """
+
+    PDLC_DIR = "$pdlcdir$"
+    PDLC = "$pdlc/"
+
+
+class ModPathPrefix(StrEnum):
+    """
+    Prefixes of mod and map config paths.
+    """
+
+    MOD_DIR = "$moddir$"
+    MAP_DIR = "$mapdir$"
+
+
+class BaseGamePathPrefix(StrEnum):
+    """
+    Prefixes of base game config paths.
+    """
+
+    DATA_DIR = "$data/"
+    DATA = "data/"
 
 
 class ExcludedVehicleFolder(StrEnum):

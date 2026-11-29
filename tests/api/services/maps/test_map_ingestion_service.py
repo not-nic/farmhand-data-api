@@ -7,7 +7,6 @@ from src.api.constants import IngestionStatus, ModHubLabels, XmlHandler
 from src.api.core.repositories import MapRepository
 from src.api.core.repositories.farmland_repository import FarmlandRepository
 from src.api.core.repositories.info_layer_repository import InfoLayerRepository
-from src.api.core.schema.maps import MapModel
 from src.api.core.schema.mods import ModPreviewModel
 from src.api.services.maps.map_ingestion_service import MapIngestionService
 from src.api.services.maps.map_scraping_service import NewMapCandidate
@@ -112,13 +111,13 @@ class TestResetDownstreamIngestion:
     farmlands owned by a selected handler.
     """
 
-    def test_reset_with_vehicles_handler_resets_neither(self, db, mod_detail):
+    def test_reset_with_vehicles_handler_resets_neither(self, db, make_map):
         """
         Selecting only the vehicles handler must not touch info layers
         or farmlands — vehicles.xml has nothing to do with either.
         """
         map_ingestion_service = MapIngestionService(db)
-        map_obj, info_layer, farmland = self._make_map_with_downstream_state(db, mod_detail)
+        map_obj, info_layer, farmland = self._make_map_with_downstream_state(db, make_map)
 
         map_ingestion_service._reset_downstream_ingestion(map_obj, handlers={XmlHandler.VEHICLES})
 
@@ -131,13 +130,13 @@ class TestResetDownstreamIngestion:
         assert refreshed_farmland.size_ha == 12.5
         assert refreshed_farmland.area_types == ["Open Land"]
 
-    def test_reset_with_farmlands_handler_resets_only_farmlands(self, db, mod_detail):
+    def test_reset_with_farmlands_handler_resets_only_farmlands(self, db, make_map):
         """
         Selecting only the farmlands handler resets farmlands but leaves
         info layers alone.
         """
         map_ingestion_service = MapIngestionService(db)
-        map_obj, info_layer, farmland = self._make_map_with_downstream_state(db, mod_detail)
+        map_obj, info_layer, farmland = self._make_map_with_downstream_state(db, make_map)
 
         map_ingestion_service._reset_downstream_ingestion(map_obj, handlers={XmlHandler.FARMLANDS})
 
@@ -150,13 +149,13 @@ class TestResetDownstreamIngestion:
         assert refreshed_farmland.size_ha is None
         assert refreshed_farmland.area_types is None
 
-    def test_reset_with_info_layers_handler_resets_only_info_layers(self, db, mod_detail):
+    def test_reset_with_info_layers_handler_resets_only_info_layers(self, db, make_map):
         """
         Selecting only the info_layers handler resets info layers but
         leaves farmlands alone.
         """
         map_ingestion_service = MapIngestionService(db)
-        map_obj, info_layer, farmland = self._make_map_with_downstream_state(db, mod_detail)
+        map_obj, info_layer, farmland = self._make_map_with_downstream_state(db, make_map)
 
         map_ingestion_service._reset_downstream_ingestion(map_obj, handlers={XmlHandler.INFO_LAYERS})
 
@@ -169,13 +168,13 @@ class TestResetDownstreamIngestion:
         assert refreshed_farmland.size_ha == 12.5
         assert refreshed_farmland.area_types == ["Open Land"]
 
-    def test_reset_with_no_handlers_resets_both(self, db, mod_detail):
+    def test_reset_with_no_handlers_resets_both(self, db, make_map):
         """
         Unchanged behaviour: omitting `handlers` resets both info layers
         and farmlands.
         """
         map_ingestion_service = MapIngestionService(db)
-        map_obj, info_layer, farmland = self._make_map_with_downstream_state(db, mod_detail)
+        map_obj, info_layer, farmland = self._make_map_with_downstream_state(db, make_map)
 
         map_ingestion_service._reset_downstream_ingestion(map_obj)
 
@@ -189,9 +188,8 @@ class TestResetDownstreamIngestion:
         assert refreshed_farmland.area_types is None
 
     @staticmethod
-    def _make_map_with_downstream_state(db, mod_detail):
-        map_service = MapService(db)
-        map_obj = map_service.create_map(MapModel(**mod_detail.model_dump()))
+    def _make_map_with_downstream_state(db, make_map):
+        map_obj = make_map()
 
         info_layer = InfoLayerRepository(db).create(
             map_id=map_obj.id,
@@ -218,18 +216,14 @@ class TestReingestAllMapsWithHandlers:
     """
 
     def test_reingest_all_maps_with_handlers_runs_parse_map_per_map_with_data_uri(
-            self, db, mod_detail, mocker
+            self, db, make_map, mocker
     ):
         """
         Only maps with a data_uri are reprocessed, each via parse_map with
         the given handlers, and their statuses are left untouched.
         """
-        map_with_data = self._make_map(
-            db, mod_detail, map_id=111, name="Map With Data", data_uri="s3://bucket/111/data"
-        )
-        map_without_data = self._make_map(
-            db, mod_detail, map_id=222, name="Map Without Data", data_uri=None
-        )
+        map_with_data = make_map(map_id=111, name="Map With Data", data_uri="s3://bucket/111/data")
+        map_without_data = make_map(map_id=222, name="Map Without Data", data_uri=None)
 
         map_ingestion_service = MapIngestionService(db)
         parse_map_mock = mocker.patch.object(map_ingestion_service.xml_parser_service, "parse_map")
@@ -249,18 +243,14 @@ class TestReingestAllMapsWithHandlers:
         assert refreshed_without_data.ingestion_status == IngestionStatus.EXTRACTED
 
     def test_reingest_all_maps_with_handlers_continues_past_a_failing_map(
-            self, db, mod_detail, mocker
+            self, db, make_map, mocker
     ):
         """
         One map raising while being reprocessed must not stop the rest
         from being processed.
         """
-        failing_map = self._make_map(
-            db, mod_detail, map_id=111, name="Failing Map", data_uri="s3://bucket/111/data"
-        )
-        healthy_map = self._make_map(
-            db, mod_detail, map_id=222, name="Healthy Map", data_uri="s3://bucket/222/data"
-        )
+        failing_map = make_map(map_id=111, name="Failing Map", data_uri="s3://bucket/111/data")
+        healthy_map = make_map(map_id=222, name="Healthy Map", data_uri="s3://bucket/222/data")
 
         map_ingestion_service = MapIngestionService(db)
 
@@ -281,15 +271,3 @@ class TestReingestAllMapsWithHandlers:
         # the failing map's exception must not have prevented the reset/
         # processing of the healthy map that follows it.
         reset_mock.assert_called_once_with(healthy_map, {XmlHandler.VEHICLES})
-
-    @staticmethod
-    def _make_map(db, mod_detail, *, map_id: int, name: str, data_uri: str | None):
-        map_service = MapService(db)
-        map_obj = map_service.create_map(
-            MapModel(
-                **mod_detail.model_copy(update={"id": map_id, "name": name}).model_dump()
-            )
-        )
-        return map_service.update_map(
-            map_obj, ingestion_status=IngestionStatus.EXTRACTED, data_uri=data_uri
-        )

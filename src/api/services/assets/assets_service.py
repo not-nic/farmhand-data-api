@@ -74,8 +74,7 @@ class AssetsService:
             force: bool = False,
     ) -> Asset:
         """
-        Ingest an asset is stored and registered, converting only when
-        necessary.
+        Store and register an asset, converting it only when needed.
 
         :param map_id: The ID of the owning map.
         :param data_uri: Base 'ingest' URI containing the raw assets.

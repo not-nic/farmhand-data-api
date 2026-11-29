@@ -168,11 +168,27 @@ class TestVehicleLabels:
     @pytest.mark.parametrize(
         ("motor", "expected"),
         [
-            (VehicleMotorConfiguration(index=5, name="728 Vario", hp=303, max_speed=60, price=0),
-             "Fendt 728 Vario"),
-            (VehicleMotorConfiguration(index=1, name="90 C", vehicle_name="Farmall 90 C", hp=90,
-                                       max_speed=40, price=0),
-             "Fendt Farmall 90 C"),
+            (
+                VehicleMotorConfiguration(
+                    index=5,
+                    name="728 Vario",
+                    hp=303,
+                    max_speed=60,
+                    price=0,
+                ),
+                "Fendt 728 Vario",
+            ),
+            (
+                VehicleMotorConfiguration(
+                    index=1,
+                    name="90 C",
+                    vehicle_name="Farmall 90 C",
+                    hp=90,
+                    max_speed=40,
+                    price=0,
+                ),
+                "Fendt Farmall 90 C",
+            ),
             (None, "Fendt 700 Vario"),
         ],
     )
@@ -187,28 +203,50 @@ class TestVehicleLabels:
     def test_map_vehicle_response_is_a_summary(self, map_vehicle):
         body = MapVehicleResponse.from_map_vehicle(map_vehicle).model_dump()
         assert body == {
-            "id": map_vehicle.vehicle.id, "name": "Fendt 700 Vario", "brand": "Fendt",
-            "category": "Medium Tractors", "image": self.ICON_URI,
+            "id": map_vehicle.vehicle.id,
+            "name": "Fendt 700 Vario",
+            "brand": "Fendt",
+            "category": "Medium Tractors",
+            "image": self.ICON_URI,
         }
 
     def test_fill_unit_response_returns_fill_type_labels(self):
         fill_unit = VehicleFillUnitConfiguration(
-            index=1, name=None, price=0,
-            fill_units=[{"fill_types": [{"key": "FERTILIZER", "label": "Solid Fertilizer"}],
-                         "capacity": 1250.0}],
+            index=1,
+            name=None,
+            price=0,
+            fill_units=[
+                {
+                    "fill_types": [{"key": "FERTILIZER", "label": "Solid Fertilizer"}],
+                    "capacity": 1250.0,
+                },
+            ],
         )
+
         assert FillUnitConfigurationResponseModel.model_validate(fill_unit).model_dump() == {
-            "name": None, "price": 0,
+            "name": None,
+            "price": 0,
             "fill_units": [
-                {"fill_types": ["Solid Fertilizer"], "fill_type_categories": [], "capacity": 1250.0}
+                {
+                    "fill_types": ["Solid Fertilizer"],
+                    "fill_type_categories": [],
+                    "capacity": 1250.0,
+                },
             ],
         }
 
     def test_fill_unit_response_returns_fill_type_category_labels(self):
         fill_unit = VehicleFillUnitConfiguration(
-            index=2, name=None, price=0,
-            fill_units=[{"fill_types": [], "capacity": 22500.0,
-                         "fill_type_categories": [{"key": "AUGERWAGON", "label": "Auger Wagon"}]}],
+            index=2,
+            name=None,
+            price=0,
+            fill_units=[
+                {
+                    "fill_types": [],
+                    "fill_type_categories": [{"key": "AUGERWAGON", "label": "Auger Wagon"}],
+                    "capacity": 22500.0,
+                },
+            ],
         )
         [unit] = FillUnitConfigurationResponseModel.model_validate(fill_unit).model_dump()["fill_units"]
         assert unit["fill_type_categories"] == ["Auger Wagon"]
@@ -253,14 +291,44 @@ class TestVehicleLabels:
         assert item.is_starting_farm is expected
 
     def test_store_configurations_parser(self):
+        """
+        Motor and fill unit options are parsed per vehicle, default fill unit names are
+        dropped, other configurations are ignored and non-vehicle items are skipped.
+        """
         items = StoreConfigurationsXmlParser().parse(self.STORE_CONFIGS_XML)
-        motors, fill_units = items["vehicles/caseIH/farmall120C/farmall120C.xml"]
-        assert [(m.index, m.name, m.vehicle_name, m.hp, m.price) for m in motors] == [
-            (1, "Farmall 90 C", "Farmall 90 C", 90, 0),
-            (2, "Farmall 100 C", None, 100, 3500),
-        ]
-        assert [(f.index, f.name) for f in fill_units] == [(1, "Plastic"), (2, None)]
-        assert len(items) == 1
+
+        assert items == {
+            "vehicles/caseIH/farmall120C/farmall120C.xml": (
+                [
+                    MotorConfigModel(
+                        index=1,
+                        name="Farmall 90 C",
+                        vehicle_name="Farmall 90 C",
+                        hp=90,
+                        price=0,
+                    ),
+                    MotorConfigModel(
+                        index=2,
+                        name="Farmall 100 C",
+                        vehicle_name=None,
+                        hp=100,
+                        price=3500,
+                    ),
+                ],
+                [
+                    FillUnitConfigModel(
+                        index=1,
+                        name="Plastic",
+                        price=0,
+                    ),
+                    FillUnitConfigModel(
+                        index=2,
+                        name=None,
+                        price=0,
+                    ),
+                ],
+            ),
+        }
 
     def test_merge_prefers_store_names_and_keeps_xml_contents(self):
         motors = VehicleService._merge_motors(

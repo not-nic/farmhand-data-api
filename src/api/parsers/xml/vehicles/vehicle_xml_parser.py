@@ -152,11 +152,8 @@ class VehicleXmlParser(BaseXmlParser[VehicleXmlModel]):
         Resolve the vehicle's weight in kg.
 
         :param root: The root <vehicle> element.
-        :return: None if storeData/specs/weight@ignore is "true". Else, if
-            storeData/specs/weight@componentMass is present and, after adding
-            wheelMassDefaultConfig (if any) and converting from tonnes, is above
-            zero, that value. Else the sum of base/components/component@mass (kg),
-            or None if none have a mass (e.g. bundle XMLs with no <base>).
+        :return: The store weight (componentMass + wheelMassDefaultConfig) if above zero,
+            else the sum of the component masses, or None if ignored or unknown.
         """
         if self._attr(root, "storeData/specs/weight", "ignore") == "true":
             return None
@@ -305,28 +302,6 @@ class VehicleXmlParser(BaseXmlParser[VehicleXmlModel]):
                 children.append(SubElement(node, tag))
             node = children[index] if index < len(children) else None
         return node, attr or None
-
-    @staticmethod
-    def _to_int(value: str | None) -> int | None:
-        """
-        :param value: A numeric string such as "203" or "53.5".
-        :return: The rounded integer, or None if missing / not numeric.
-        """
-        try:
-            return round(float(value)) if value not in (None, "") else None
-        except ValueError:
-            return None
-
-    @staticmethod
-    def _to_float(value: str | None) -> float | None:
-        """
-        :param value: A numeric string such as "6" or "6.895".
-        :return: The float value, or None if missing / not numeric.
-        """
-        try:
-            return float(value) if value not in (None, "") else None
-        except ValueError:
-            return None
 
     @staticmethod
     def _fill_units(container: Element | None) -> list[FillUnitModel]:
