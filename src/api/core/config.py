@@ -64,6 +64,7 @@ class Settings(BaseSettingsConfig):
 
     AWS_S3_INGEST_BUCKET_NAME: str
     AWS_S3_ASSETS_BUCKET_NAME: str
+    AWS_S3_RESOURCES_BUCKET_NAME: str
     MINIO_PUBLIC_ENDPOINT_URL: str
 
     MINIO_ENDPOINT_URL: str | None = None
@@ -97,6 +98,7 @@ class TestSettings(BaseSettingsConfig):
 
     AWS_S3_INGEST_BUCKET_NAME: str = "farmhand-unit-testing-bucket"
     AWS_S3_ASSETS_BUCKET_NAME: str = "farmhand-unit-testing-asset-bucket"
+    AWS_S3_RESOURCES_BUCKET_NAME: str = "farmhand-unit-testing-resources-bucket"
 
     MINIO_ENDPOINT_URL: str | None = None
     MINIO_PUBLIC_ENDPOINT_URL: str = ""

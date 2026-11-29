@@ -43,7 +43,7 @@ class VehicleService:
     catalogue into the database.
     """
 
-    # Bundles built by farmhand-vehicle-scraper are uploaded here, in the ingest bucket.
+    # Bundles built by farmhand-vehicle-scraper are uploaded here, in the resources bucket.
     # Not "vehicles/", which holds the raw .dds store images registered during ingest.
     BUNDLE_PREFIX = "vehicle-bundles/"
     # Must match farmhand-vehicle-scraper's manifest format_version.
@@ -52,19 +52,21 @@ class VehicleService:
     def __init__(
         self,
         db: Session,
-        ingest_bucket: AwsService | None = None,
+        resources_bucket: AwsService | None = None,
         assets_bucket: AwsService | None = None,
     ):
         """
         Constructor for the vehicle service.
         :param db: Database Session.
-        :param ingest_bucket: AWS service for the ingest bucket, holds the raw .dds images.
+        :param resources_bucket: AWS service for the resources bucket, holds bundles and raw .dds images.
         :param assets_bucket: AWS service for the assets bucket, only used to build asset URIs.
         """
         self.db = db
         self.vehicle_repository = VehicleRepository(db)
         self.asset_repository = AssetRepository(db)
-        self.ingest_bucket = ingest_bucket or AwsService()
+        self.resources_bucket = resources_bucket or AwsService(
+            bucket_name=settings.AWS_S3_RESOURCES_BUCKET_NAME
+        )
         self.assets_bucket = assets_bucket or AwsService(
             bucket_name=settings.AWS_S3_ASSETS_BUCKET_NAME
         )
@@ -134,13 +136,13 @@ class VehicleService:
         :raises VehicleBundleError: If there is no such bundle.
         """
         if key is None:
-            key = self.ingest_bucket.get_latest_key(self.BUNDLE_PREFIX, suffix=".zip")
+            key = self.resources_bucket.get_latest_key(self.BUNDLE_PREFIX, suffix=".zip")
             if key is None:
                 raise VehicleBundleError(f"No vehicle bundles under '{self.BUNDLE_PREFIX}'.")
             return key
 
         try:
-            self.ingest_bucket.get_object_size(key)
+            self.resources_bucket.get_object_size(key)
         except ClientError:
             raise VehicleBundleError(f"No vehicle bundle at '{key}'.") from None
         return key
@@ -152,7 +154,7 @@ class VehicleService:
         :return: A summary of the ingest.
         """
         logger.debug("[VehicleService]: Ingesting vehicle bundle '%s'.", key)
-        return self.ingest_bundle(self.ingest_bucket.get_object(key))
+        return self.ingest_bundle(self.resources_bucket.get_object(key))
 
     def ingest_bundle(self, bundle: bytes) -> VehicleIngestResult:
         """
@@ -301,7 +303,7 @@ class VehicleService:
             )
             up_to_date = True
         elif not up_to_date:
-            self.ingest_bucket.put_object(key=entry, body=archive.read(entry))
+            self.resources_bucket.put_object(key=entry, body=archive.read(entry))
 
         self.asset_repository.upsert_vehicle_asset(
             vehicle_id=vehicle.id,

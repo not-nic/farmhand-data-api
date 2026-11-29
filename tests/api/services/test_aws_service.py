@@ -10,6 +10,7 @@ from urllib.parse import parse_qs, urlparse
 import pytest
 from botocore.exceptions import ClientError
 
+from src.api.core.config import settings
 from src.api.services.aws.aws_service import AwsService
 
 
@@ -226,3 +227,12 @@ class TestAwsService:
 
     def test_get_latest_key_returns_none_when_empty(self, mock_s3):
         assert AwsService().get_latest_key("vehicle-bundles/") is None
+
+    def test_get_content_from_uri_reads_the_bucket_in_the_uri(self, mock_s3):
+        client, _ = mock_s3
+        bucket = settings.AWS_S3_RESOURCES_BUCKET_NAME
+        client.put_object(Bucket=bucket, Key="base-soil-maps/mapEU.png", Body=b"soil")
+
+        content = AwsService().get_content_from_uri(f"s3://{bucket}/base-soil-maps/mapEU.png")
+
+        assert content == b"soil"

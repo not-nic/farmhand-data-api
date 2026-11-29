@@ -126,7 +126,7 @@ async def ingest_vehicles(
         str | None,
         Query(
             description=(
-                "Object key of a vehicle bundle in the ingest bucket, e.g. "
+                "Object key of a vehicle bundle in the resources bucket, e.g. "
                 f"'{VehicleService.BUNDLE_PREFIX}vehicles-1.4.1-20261128.zip'. "
                 "Defaults to the newest bundle."
             )
@@ -135,7 +135,7 @@ async def ingest_vehicles(
 ):
     """
     Ingest the vehicle catalogue from a bundle built by farmhand-vehicle-scraper and
-    uploaded to the ingest bucket. The ingest runs in the background, its summary is logged.
+    uploaded to the resources bucket. The ingest runs in the background, its summary is logged.
 
     :param db: The database session dependency.
     :param background_tasks: The Background tasks dependency.

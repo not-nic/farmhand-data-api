@@ -32,6 +32,7 @@ Access the data API here: https://data.farmhand.uk/api/v1/maps/
    AWS_REGION=eu-west-2
    AWS_S3_INGEST_BUCKET_NAME=farmhand-map-ingest-bucket
    AWS_S3_ASSETS_BUCKET_NAME=farmhand-assets-bucket
+   AWS_S3_RESOURCES_BUCKET_NAME=farmhand-resources-bucket
    MINIO_PUBLIC_ENDPOINT_URL=http://localhost:9000
    MINIO_ENDPOINT_URL=http://minio:9000
    ```
