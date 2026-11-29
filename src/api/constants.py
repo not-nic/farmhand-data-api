@@ -2,6 +2,8 @@
 Module containing Enums used within the Farmhand application.
 """
 
+from collections.abc import Iterable
+
 from strenum import StrEnum
 
 
@@ -86,6 +88,26 @@ class IngestionStatus(StrEnum):
     FAILED = "failed"
 
 
+class XmlHandler(StrEnum):
+    """
+    XML handlers run in the 'EXTRACTED' stage, used to re-run a subset on a reingest.
+    """
+
+    MOD_DESC = "mod_desc"
+    VEHICLES = "vehicles"
+    MAPS = "maps"
+    INFO_LAYERS = "info_layers"
+    FARMLANDS = "farmlands"
+
+    @staticmethod
+    def names(handlers: Iterable[XmlHandler]) -> str:
+        """
+        :param handlers: XML handlers, e.g. {XmlHandler.VEHICLES, XmlHandler.MAPS}.
+        :return: Their values for log messages, e.g. "maps, vehicles".
+        """
+        return ", ".join(sorted(handler.value for handler in handlers))
+
+
 class AssetType(StrEnum):
     """
     Assets used in a farming simulator Mod,
@@ -99,13 +121,6 @@ class AssetType(StrEnum):
     ICON = "icon"
     OVERVIEW = "overview"
     PREVIEW = "preview"
-
-
-class EntityType(StrEnum):
-    """
-    Entity types that can own assets.
-    """
-    MAP = "map"
 
 
 class SoilType(StrEnum):
@@ -132,3 +147,256 @@ class AreaType(StrEnum):
     NO_WATER = "No Water"
     NEAR_WATER = "Near Water"
     UNKNOWN = "Unknown"
+
+
+class IgnoredFillType(StrEnum):
+    """
+    Fill types that are internal to the game and never shown, e.g. brake air.
+    """
+
+    AIR = "AIR"
+
+
+class ConsumableFillType(StrEnum):
+    """
+    A vehicle's own consumables, not counted as cargo.
+    """
+
+    DIESEL = "DIESEL"
+    DEF = "DEF"
+    ELECTRICCHARGE = "ELECTRICCHARGE"
+    METHANE = "METHANE"
+
+
+class FillTypeCategory(StrEnum):
+    """
+    Fill type category names that can't be derived from the key; there are no l10n texts.
+    """
+
+    AUGERWAGON = "Auger Wagon"
+    FORAGEHARVESTER = "Forage Harvester"
+    FORAGEWAGON = "Forage Wagon"
+    LOADINGVEHICLE = "Loading Vehicle"
+    MANURESPREADER = "Manure Spreader"
+    MANURESPREADER_ORCHARDS = "Orchard Manure Spreader"
+    MIXERWAGON = "Mixer Wagon"
+    ROOTCROP_BELT = "Root Crop Belt"
+    SILAGETRAILER = "Silage Trailer"
+    SLURRYTANK = "Slurry Tank"
+    TOPLIFTINGHARVESTER = "Top Lifting Harvester"
+
+    @classmethod
+    def from_key(cls, key: str) -> FillTypeCategory | None:
+        """
+        :param key: A fill type category, ignoring case, e.g. "augerWagon".
+        :return: The matching category, or None if its name derives from the key.
+        """
+        return cls.__members__.get(key.upper())
+
+
+class OfficialDlcMod(StrEnum):
+    """
+    Official DLCs installed as mods rather than pdlc packs, by mod folder name.
+    """
+
+    PRECISION_FARMING = "FS25_precisionFarming"
+
+    @classmethod
+    def from_folder(cls, folder: str) -> OfficialDlcMod | None:
+        """
+        :param folder: A mod folder name, ignoring case, e.g. "FS25_precisionFarming".
+        :return: The matching official DLC, or None for any other mod.
+        """
+        folder = folder.lower()
+        return next((mod for mod in cls if mod.value.lower() == folder), None)
+
+    @property
+    def pack(self) -> str:
+        """
+        :return: The pack name used in config path keys, e.g. "precisionFarming".
+        """
+        return self.value.removeprefix("FS25_")
+
+
+class DlcPathPrefix(StrEnum):
+    """
+    Prefixes of DLC config paths, followed by the pack name.
+    """
+
+    PDLC_DIR = "$pdlcdir$"
+    PDLC = "$pdlc/"
+
+
+class ModPathPrefix(StrEnum):
+    """
+    Prefixes of mod and map config paths.
+    """
+
+    MOD_DIR = "$moddir$"
+    MAP_DIR = "$mapdir$"
+
+
+class BaseGamePathPrefix(StrEnum):
+    """
+    Prefixes of base game config paths.
+    """
+
+    DATA_DIR = "$data/"
+    DATA = "data/"
+
+
+class ExcludedVehicleFolder(StrEnum):
+    """
+    Folders under vehicles/ holding items that aren't shop vehicles, e.g. trains.
+    """
+
+    TRAIN = "train"
+
+
+class ExcludedVehicleType(StrEnum):
+    """
+    Vehicle types that aren't shop vehicles, found in an item's function keys,
+    e.g. "$l10n_function_sportBoat".
+    """
+
+    BOAT = "boat"
+    VESSEL = "vessel"
+
+
+class VehicleCategory(StrEnum):
+    """
+    Vehicle shop categories Enum.
+    """
+
+    ANIMALTRANSPORT = "Animal Transport"
+    AUGERWAGONS = "Auger Wagons"
+    BALELOADERS = "Bale Loaders"
+    BALERSROUND = "Round Balers"
+    BALERSSQUARE = "Square Balers"
+    BALEWRAPPERS = "Bale Wrappers"
+    BALINGMISC = "Baling Equipment"
+    BANANACULTIVATION = "Banana Equipment"
+    BARRELS = "Barrels"
+    BEETHARVESTERCUTTERS = "Beet Harvester Headers"
+    BEETHARVESTERS = "Beet Harvesters"
+    BEETLOADING = "Beet Loaders"
+    BELTS = "Conveyor Belts"
+    CARS = "Cars"
+    COFFEECULTIVATION = "Coffee Equipment"
+    COMBINEWINDROWER = "Swathers"
+    CORNHEADERS = "Corn Headers"
+    COTTONHARVESTERS = "Cotton Harvesters"
+    COTTONTRANSPORT = "Cotton Transport"
+    CULTIVATORS = "Cultivators"
+    CUTTERS = "Headers"
+    CUTTERTRAILERS = "Header Trailers"
+    DISCHARROWS = "Disc Harrows"
+    FERTILIZERSPREADERS = "Fertilizer Spreaders"
+    FORAGEHARVESTERCUTTERS = "Forage Harvester Headers"
+    FORAGEHARVESTERCUTTERTRAILERS = "Forage Harvester Header Trailers"
+    FORAGEHARVESTERS = "Forage Harvesters"
+    FORAGEMIXERS = "Forage Mixers"
+    FORESTRYEXCAVATORS = "Forestry Excavators"
+    FORESTRYEXCAVATORTOOLS = "Forestry Excavator Tools"
+    FORESTRYFORWARDERS = "Forwarders"
+    FORESTRYHARVESTERS = "Forestry Harvesters"
+    FORESTRYMISC = "Forestry Equipment"
+    FORESTRYMULCHERS = "Forestry Mulchers"
+    FORESTRYPLANTERS = "Tree Planters"
+    FORESTRYSTUMPCUTTERS = "Stump Cutters"
+    FORESTRYWINCHES = "Forestry Winches"
+    FORKLIFTS = "Forklifts"
+    FRONTLOADERS = "Front Loaders"
+    FRONTLOADERTOOLS = "Front Loader Tools"
+    FRONTLOADERVEHICLES = "Front Loader Vehicles"
+    GRAPEHARVESTERS = "Grape Harvesters"
+    GRAPETOOLS = "Grape Tools"
+    GRAPETRAILERS = "Grape Trailers"
+    GRASSLANDCARE = "Grassland Care"
+    GREENBEANHARVESTERS = "Green Bean Harvesters"
+    HANDTOOLSMISC = "Hand Tools"
+    HARVESTERS = "Harvesters"
+    LEVELER = "Levelers"
+    LOADERWAGONS = "Loader Wagons"
+    LOWLOADERS = "Low Loaders"
+    MANURESPREADERS = "Manure Spreaders"
+    MISC = "Miscellaneous"
+    MISCDRIVABLES = "Miscellaneous Vehicles"
+    MOWERS = "Mowers"
+    MULCHERS = "Mulchers"
+    NEXAT = "NEXAT"
+    OLIVEHARVESTERS = "Olive Harvesters"
+    ONIONHARVESTING = "Onion Harvesters"
+    ONIONPLANTING = "Onion Planters"
+    PEAHARVESTERS = "Pea Harvesters"
+    PLANTERS = "Planters"
+    PLOWS = "Plows"
+    POTATOHARVESTING = "Potato Harvesters"
+    POTATOPLANTING = "Potato Planters"
+    POWERHARROWS = "Power Harrows"
+    RICEHARVESTERS = "Rice Harvesters"
+    RICEPLANTERS = "Rice Planters"
+    ROLLERS = "Rollers"
+    SEEDERS = "Seeders"
+    SEEDTANKS = "Seed Tanks"
+    SILOCOMPACTION = "Silo Compaction"
+    SKIDSTEERTOOLS = "Skid Steer Tools"
+    SKIDSTEERVEHICLES = "Skid Steers"
+    SLURRYTANKS = "Slurry Tanks"
+    SLURRYTOOLS = "Slurry Tools"
+    SLURRYTRANSPORT = "Slurry Transport"
+    SPADERS = "Spaders"
+    SPECIALHEADERS = "Special Headers"
+    SPINACHHARVESTERS = "Spinach Harvesters"
+    SPRAYERS = "Sprayers"
+    STONEPICKERS = "Stone Pickers"
+    STRAWBLOWERS = "Straw Blowers"
+    SUBSOILERS = "Subsoilers"
+    SUGARCANEHARVESTERS = "Sugarcane Harvesters"
+    SUGARCANEPLANTERS = "Sugarcane Planters"
+    SUGARCANETRANSPORT = "Sugarcane Transport"
+    TEDDERS = "Tedders"
+    TELELOADERTOOLS = "Telehandler Tools"
+    TELELOADERVEHICLES = "Telehandlers"
+    TRACTORSL = "Large Tractors"
+    TRACTORSM = "Medium Tractors"
+    TRACTORSS = "Small Tractors"
+    TRAILERS = "Trailers"
+    TRAILERSCHANGINGSYSTEM = "Hooklift Trailers"
+    TRAILERSSEMI = "Semi-Trailers"
+    TRUCKS = "Trucks"
+    VEGETABLEHARVESTERS = "Vegetable Harvesters"
+    VEGETABLEPLANTERS = "Vegetable Planters"
+    WEEDERS = "Weeders"
+    WEIGHTS = "Weights"
+    WHEELLOADERTOOLS = "Wheel Loader Tools"
+    WHEELLOADERVEHICLES = "Wheel Loaders"
+    WINDROWERS = "Windrowers"
+    WINTEREQUIPMENT = "Winter Equipment"
+    WOODCHIPPERS = "Wood Chippers"
+    WOODTRANSPORT = "Wood Transport"
+
+    @classmethod
+    def from_key(cls, key: str) -> VehicleCategory | None:
+        """
+        :param key: A raw shop category, ignoring case, e.g. "TRACTORSM".
+        :return: The matching category, or None if it is unknown (e.g. mod-added).
+        """
+        return cls.__members__.get(key.upper())
+
+    @classmethod
+    def from_slug(cls, slug: str) -> VehicleCategory | None:
+        """
+        :param slug: A category slug, ignoring case, e.g. "medium_tractors".
+        :return: The matching category, or None if no category has that slug.
+        """
+        slug = slug.lower()
+        return next((category for category in cls if category.slug == slug), None)
+
+    @property
+    def slug(self) -> str:
+        """
+        :return: The slug for this category, e.g. "medium_tractors".
+        """
+        words = "".join(c if c.isalnum() else " " for c in self.value.lower()).split()
+        return "_".join(words)

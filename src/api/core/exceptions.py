@@ -13,3 +13,7 @@ class LayerNotReadyError(ValueError):
 
 class MapBuilderError(Exception):
     """Raised when map layers have failed to be built."""
+
+
+class VehicleBundleError(ValueError):
+    """Raised when a vehicle bundle is missing or not in a supported format."""

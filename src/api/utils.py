@@ -1,12 +1,20 @@
 """
 Farmhand util functions.
 """
+import re
 from datetime import datetime, timedelta
 
 from fastapi.exceptions import RequestValidationError
 from pydantic import ValidationError
 
-from src.api.constants import ContentType, IngestionStatus
+from src.api.constants import (
+    BaseGamePathPrefix,
+    ContentType,
+    DlcPathPrefix,
+    IngestionStatus,
+    ModPathPrefix,
+    OfficialDlcMod,
+)
 from src.api.core.db.models import Map
 
 
@@ -109,3 +117,130 @@ def is_past_retry_cooldown(map_obj: Map, cooldown_minutes: int) -> bool:
 
     cooldown_elapsed = datetime.now() - timedelta(minutes=cooldown_minutes)
     return map_obj.ingestion_updated_at < cooldown_elapsed
+
+
+def official_dlc_mod_path(path: str) -> str | None:
+    """
+    Rewrite a path into an official DLC installed as a mod (see OfficialDlcMod) with its pack name.
+
+    :param path: E.g. "$moddir$FS25_precisionFarming/vehicles/hawe/wps24TT/wps24TT.xml".
+    :return: E.g. "precisionFarming/vehicles/hawe/wps24TT/wps24TT.xml", or None for any other path.
+    """
+    path = path.strip().replace("\\", "/")
+    if path.startswith(ModPathPrefix.MOD_DIR):
+        rest = path.removeprefix(ModPathPrefix.MOD_DIR)
+    elif "/mods/" in path.lower():
+        rest = path[path.lower().index("/mods/") + len("/mods/"):]
+    else:
+        return None
+    folder, _, inner = rest.partition("/")
+    mod = OfficialDlcMod.from_folder(folder)
+    return f"{mod.pack}/{inner}" if mod and inner else None
+
+
+def normalise_config_path(path: str) -> str | None:
+    """
+    Normalise a Farming Simulator config path into a canonical vehicle key.
+
+    Base game paths become "vehicles/...", and DLC paths, including official DLCs
+    installed as mods (Precision Farming), become "pdlc/<pack>/vehicles/...". Other
+    mods and anything outside a "vehicles/" folder are out of scope.
+
+    :param path: A given path, e.g. "$data/vehicles/fendt/vario700/vario700.xml".
+    :return: The canonical key, e.g. "vehicles/fendt/vario700/vario700.xml", or None if out of scope.
+    """
+    path = path.strip().replace("\\", "/")
+
+    if (official := official_dlc_mod_path(path)) is not None:
+        return _dlc_key(official)
+    if _is_mod_path(path):
+        return None
+    if (dlc_path := _dlc_path(path)) is not None:
+        return _dlc_key(dlc_path)
+    return _base_game_key(path)
+
+
+def _is_mod_path(path: str) -> bool:
+    """
+    :param path: A cleaned config path.
+    :return: True if the path is mod or map content.
+    """
+    return path.startswith(tuple(ModPathPrefix)) or "/mods/" in path.lower()
+
+
+def _dlc_path(path: str) -> str | None:
+    """
+    :param path: A cleaned config path, e.g. "$pdlc/<pack>/vehicles/a/a.xml".
+    :return: The path from the pack folder on, e.g. "<pack>/vehicles/a/a.xml", or None if not DLC.
+    """
+    for prefix in DlcPathPrefix:
+        if path.startswith(prefix):
+            return path.removeprefix(prefix)
+    if "/pdlc/" in path:
+        return path.split("/pdlc/", 1)[1]
+    return None
+
+
+def _dlc_key(dlc_path: str) -> str | None:
+    """
+    :param dlc_path: A path from the pack folder on, e.g. "<pack>/vehicles/a/a.xml".
+    :return: The canonical key, e.g. "pdlc/<pack>/vehicles/a/a.xml", or None if not a vehicle.
+    """
+    pack, *rest = dlc_path.split("/")
+    # Some packs (Pumps & Hoses, Straw Harvest) nest vehicles under "<pack>/data/".
+    if len(rest) > 2 and rest[:2] == ["data", "vehicles"]:
+        rest = rest[1:]
+    if len(rest) > 1 and rest[0] == "vehicles":
+        return "/".join(["pdlc", pack, *rest])
+    return None
+
+
+def _base_game_key(path: str) -> str | None:
+    """
+    :param path: A cleaned config path, e.g. "$data/vehicles/a/a.xml".
+    :return: The canonical key, e.g. "vehicles/a/a.xml", or None if not a vehicle.
+    """
+    for prefix in BaseGamePathPrefix:
+        if path.startswith(prefix):
+            path = path.removeprefix(prefix)
+            break
+    return path if path.startswith("vehicles/") else None
+
+
+def label_from_key(value: str) -> str:
+    """
+    Turn a raw Farming Simulator key into readable text, used when no l10n text exists.
+
+    E.g. "teleHandler" -> "Tele Handler", "GRASS_WINDROW" -> "Grass Windrow".
+
+    :param value: A camelCase, snake_case or upper-case key.
+    :return: The key split into title-cased words.
+    """
+    words = re.sub(r"(?<=[a-z0-9])(?=[A-Z])", " ", value).replace("_", " ").split()
+    return " ".join(word.capitalize() for word in words)
+
+
+def display_name(brand: str | None, name: str) -> str:
+    """
+    Prefix a name with its brand, as the in-game shop does for owned vehicles.
+
+    :param brand: The display brand, e.g. "Fendt".
+    :param name: The vehicle or motor name, e.g. "728 Vario".
+    :return: E.g. "Fendt 728 Vario", without repeating a brand the name already starts with.
+    """
+    if not brand or name.lower().startswith(brand.lower()):
+        return name
+    return f"{brand} {name}"
+
+
+def strip_dlc_prefix(path: str) -> str:
+    """
+    Drop the "pdlc/<pack>/" prefix of a canonical DLC path, giving its path inside an
+    archive that stores DLC content alongside the base game under "vehicles/".
+
+    :param path: E.g. "pdlc/skyAgriculturePack/vehicles/skyAgriculture/hr3000_30/hr3000_30.xml".
+    :return: E.g. "vehicles/skyAgriculture/hr3000_30/hr3000_30.xml", or the path unchanged.
+    """
+    if path.startswith("pdlc/"):
+        return path.split("/", 2)[2] if path.count("/") >= 2 else path
+    return path
