@@ -343,12 +343,15 @@ class MapIngestionService:
         """
         if handlers is None or XmlHandler.INFO_LAYERS in handlers:
             for info_layer in self.info_layer_repository.get_by_map_id(map_obj.id):
+                # Layers without a .grle are shared resources, e.g. a base game soil map.
+                if not info_layer.grle_filename:
+                    continue
                 self.info_layer_repository.update(info_layer, is_ingested=False, asset_uri=None)
 
         if handlers is None or XmlHandler.FARMLANDS in handlers:
             for farmland in self.farmland_repository.get_by_map_id(map_obj.id):
                 self.farmland_repository.update(
-                    farmland, area_types=None, coordinates=None, size_ha=None
+                    farmland, area_types=None, soil_types=None, coordinates=None, size_ha=None
                 )
 
         logger.debug(

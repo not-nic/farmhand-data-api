@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session
 from src.api.builder.base_layer_builder import BaseMapLayerBuilder
 from src.api.builder.environment_builder import EnvironmentBuilder
 from src.api.builder.farmland_builder import FarmlandBuilder
+from src.api.builder.soil_map_builder import SoilMapBuilder
 from src.api.core.db.models import Map
 from src.api.core.exceptions import MapBuilderError
 from src.api.core.logger import logger
@@ -32,10 +33,12 @@ class MapBuilder:
 
         self.farmland_builder: FarmlandBuilder = FarmlandBuilder(db)
         self.environment_builder: EnvironmentBuilder = EnvironmentBuilder(db)
+        self.soil_map_builder: SoilMapBuilder = SoilMapBuilder(db)
 
         self.builders: list[BaseMapLayerBuilder] = [
             self.farmland_builder,
             self.environment_builder,
+            self.soil_map_builder,
         ]
 
     def get_pending_map_ids(self) -> set[int]:

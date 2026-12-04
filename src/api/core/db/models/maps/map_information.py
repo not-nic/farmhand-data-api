@@ -29,6 +29,7 @@ class MapInformation(SqlAlchemyBase):
         farmlands_filename: Filename of the farmlands config XML.
         fields_filename: Filename of the fields config XML.
         fill_types_filename: Filename of the fill types config XML.
+        soil_map_path: Precision Farming soil map path, e.g. "$data/maps/mapEU/data/soilMap.grle".
     """
 
     __tablename__ = "map_information"
@@ -44,5 +45,6 @@ class MapInformation(SqlAlchemyBase):
     farmlands_filename: Mapped[str | None] = mapped_column(String(255), nullable=True)
     fields_filename: Mapped[str | None] = mapped_column(String(255), nullable=True)
     fill_types_filename: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    soil_map_path: Mapped[str | None] = mapped_column(String(255), nullable=True)
 
     map: Mapped[Map] = relationship("Map", back_populates="information")

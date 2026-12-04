@@ -4,6 +4,7 @@ Python module containing a handler for a map's .i3d file.
 
 from sqlalchemy.orm import Session
 
+from src.api.builder.base_layer_builder import SOIL_MAP_LAYER_KEY
 from src.api.constants import XmlHandler
 from src.api.core.db.models import Map
 from src.api.core.logger import logger
@@ -62,12 +63,18 @@ class InfoLayerHandler(BaseXmlHandler[I3dModel]):
 
     def _store(self, map_obj: Map, parsed: I3dModel, **kwargs) -> None:
         """
-        Store the parsed data in the database.
+        Store the parsed data in the database. A soil map declared in maps.xml
+        takes precedence over the i3d's.
 
         :param map_obj: The parent map.
         :param parsed: The parsed I3dModel.
         """
+        soil_map_from_maps_xml = bool(map_obj.information.soil_map_path)
+
         for layer in parsed.info_layers:
+            if soil_map_from_maps_xml and layer.layer_key.lower() == SOIL_MAP_LAYER_KEY.lower():
+                continue
+
             self.info_layer_repository.upsert(
                 map_id=map_obj.id,
                 layer_key=layer.layer_key,

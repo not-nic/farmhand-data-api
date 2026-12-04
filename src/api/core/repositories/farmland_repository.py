@@ -56,6 +56,14 @@ class FarmlandRepository(Repository[Farmland]):
         """
         return self.db.query(self.model).filter(self.model.area_types.is_(None)).all()
 
+    def get_pending_soil_types(self) -> list[Farmland]:
+        """
+        Get farmlands that don't yet have soil types computed.
+
+        :return: (list) of farmlands awaiting soil types.
+        """
+        return self.db.query(self.model).filter(self.model.soil_types.is_(None)).all()
+
     def upsert(
         self,
         map_id: int,

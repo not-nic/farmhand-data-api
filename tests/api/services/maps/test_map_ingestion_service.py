@@ -186,6 +186,26 @@ class TestResetDownstreamIngestion:
         assert refreshed_farmland.coordinates is None
         assert refreshed_farmland.size_ha is None
         assert refreshed_farmland.area_types is None
+        assert refreshed_farmland.soil_types is None
+
+    def test_reset_skips_shared_layers(self, db, make_map):
+        """
+        Layers without a .grle (e.g. a base game soil map) aren't the map's
+        own files, so they stay ingested.
+        """
+        map_obj = make_map()
+        shared = InfoLayerRepository(db).create(
+            map_id=map_obj.id,
+            layer_key="soilMap",
+            is_ingested=True,
+            asset_uri="s3://resources/base-soil-maps/mapEU.png",
+        )
+
+        MapIngestionService(db)._reset_downstream_ingestion(map_obj)
+
+        refreshed = InfoLayerRepository(db).get_by_id(shared.id)
+        assert refreshed.is_ingested is True
+        assert refreshed.asset_uri == "s3://resources/base-soil-maps/mapEU.png"
 
     @staticmethod
     def _make_map_with_downstream_state(db, make_map):
@@ -194,6 +214,7 @@ class TestResetDownstreamIngestion:
         info_layer = InfoLayerRepository(db).create(
             map_id=map_obj.id,
             layer_key="farmlands",
+            grle_filename="infoLayer_farmlands.grle",
             is_ingested=True,
             asset_uri="s3://bucket/farmlands.json",
         )
@@ -204,6 +225,7 @@ class TestResetDownstreamIngestion:
             coordinates=[[0, 0], [1, 1]],
             size_ha=12.5,
             area_types=["Open Land"],
+            soil_types={"loam": 100.0},
         )
         return map_obj, info_layer, farmland
 

@@ -8,7 +8,6 @@ import time
 
 import numpy as np
 from botocore.exceptions import ClientError
-from PIL import Image
 from sqlalchemy.orm import Session
 
 from src.api.builder.base_layer_builder import (
@@ -119,23 +118,12 @@ class EnvironmentBuilder(BaseMapLayerBuilder):
         area_type_names: dict[int, str] = {
             option.value: option.name for option in area_type_group.options
         }
+        area_type_keys: dict[int, str] = {
+            int(value): self._area_type_key(area_type_names.get(int(value)))
+            for value in np.unique(area_type_pixels)
+        }
 
-        composition: dict[int, dict[str, float]] = {}
-
-        for farmland_number in np.unique(farmlands_pixels):
-            farmland_mask = farmlands_pixels == farmland_number
-            total_pixels = int(farmland_mask.sum())
-
-            area_values, counts = np.unique(area_type_pixels[farmland_mask], return_counts=True)
-
-            composition[int(farmland_number)] = {
-                self._area_type_key(area_type_names.get(int(area_value))): round(
-                    (count / total_pixels) * 100, 2
-                )
-                for area_value, count in zip(area_values, counts, strict=True)
-            }
-
-        return composition
+        return self._composition(farmlands_pixels, area_type_pixels, area_type_keys)
 
     @staticmethod
     def _resolve_area_type_group(parsed_i3d: I3dModel, map_id: int) -> InfoLayerGroupModel:
@@ -153,39 +141,6 @@ class EnvironmentBuilder(BaseMapLayerBuilder):
                     return group
 
         raise ValueError(f"No environment Area Type group found for map {map_id}.")
-
-    def _load_layer_pixels(self, map_id: int, layer_key: str) -> np.ndarray:
-        """
-        Load an environment info layer.
-
-        :param map_id: (int) The map id of the layer.
-        :param layer_key: (str) The layer key to load, e.g. FARMLANDS_LAYER_KEY.
-        :return: (np.ndarray) The layer's pixels.
-        """
-        layer = self.info_layer_repository.get_by_map_and_key(map_id, layer_key)
-
-        if not layer or not layer.is_ingested:
-            raise LayerNotReadyError(f"{layer_key} layer not yet ingested for map {map_id}.")
-
-        return self._load_pixels(self.aws_service.get_content_from_uri(layer.asset_uri))
-
-    @staticmethod
-    def _match_shape(pixels: np.ndarray, target: np.ndarray) -> np.ndarray:
-        """
-        Nearest-neighbour resizes `pixels` to `target`'s shape if they differ.
-
-        :param pixels: (np.ndarray) The pixels to resize.
-        :param target: (np.ndarray) The array whose shape should be matched.
-        :return: (np.ndarray) pixels resized to `target`'s shape where necessary.
-        """
-        if pixels.shape == target.shape:
-            return pixels
-
-        resized = Image.fromarray(pixels).resize(
-            (target.shape[1], target.shape[0]), Image.Resampling.NEAREST
-        )
-
-        return np.array(resized)
 
     @staticmethod
     def _area_type_key(raw_name: str | None) -> str:

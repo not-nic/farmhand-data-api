@@ -30,6 +30,8 @@ class Farmland(SqlAlchemyBase):
         default: Whether this farmland is owned at the start of a new save.
         coordinates: Polygon vertex data.
         size_ha: Farmland area in hectares.
+        area_types: Percentage of the farmland covered by each area type.
+        soil_types: Percentage of the farmland covered by each soil type.
     """
 
     __tablename__ = "map_farmlands"
@@ -46,6 +48,7 @@ class Farmland(SqlAlchemyBase):
     coordinates: Mapped[list | None] = mapped_column(JSON(none_as_null=True), nullable=True)
     size_ha: Mapped[float | None] = mapped_column(Numeric(10, 2), nullable=True)
     area_types: Mapped[list | None] = mapped_column(JSON(none_as_null=True), nullable=True)
+    soil_types: Mapped[dict | None] = mapped_column(JSON(none_as_null=True), nullable=True)
 
     map: Mapped[Map] = relationship("Map", back_populates="farmlands")
     info_layer: Mapped[InfoLayer] = relationship("InfoLayer")
