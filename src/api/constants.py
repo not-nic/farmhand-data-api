@@ -139,13 +139,47 @@ class SoilMapSource(StrEnum):
     Where a map's soil types were computed from.
 
         MAP - the map's own soil map, declared in maps.xml or the i3d.
-        BASE_GAME - a base game soil map referenced through a "$data/maps/" path.
+        BASE_GAME - a soil map referenced through a "$data/maps/" path, see BaseGameSoilMap.
         GENERIC - Precision Farming's default, used when the map's soil map is missing.
     """
 
     MAP = "map"
     BASE_GAME = "base_game"
     GENERIC = "generic"
+
+
+class BaseGameSoilMap(StrEnum):
+    """
+    Base game maps a mod map's soil map can point at, by folder name. Only mapEU
+    ships its own soil map, the others come from the Precision Farming mod.
+    """
+
+    MAP_EU = "mapEU"
+    MAP_US = "mapUS"
+    MAP_AS = "mapAS"
+
+    @classmethod
+    def from_path(cls, soil_map_path: str) -> BaseGameSoilMap | None:
+        """
+        :param soil_map_path: A soil map path, e.g. "$data/maps/mapEU/data/infoLayer_soilMaps.grle".
+        :return: The matching base game map, ignoring case, or None for any other path.
+        """
+        prefix = "$data/maps/"
+        if not soil_map_path.startswith(prefix):
+            return None
+
+        folder = soil_map_path.removeprefix(prefix).split("/", 1)[0].lower()
+        return next((soil_map for soil_map in cls if soil_map.value.lower() == folder), None)
+
+    @property
+    def resource_key(self) -> str:
+        """
+        :return: The converted soil map's key in the resources bucket.
+        """
+        if self is BaseGameSoilMap.MAP_EU:
+            return f"base-soil-maps/{self.value}.png"
+
+        return f"precision-farming-soil-maps/{self.value}.png"
 
 
 class AreaType(StrEnum):

@@ -13,6 +13,7 @@ from src.api.core.schema.mods.i3d import I3dModel
 from src.api.handlers.xml.base_xml_handler import BaseXmlHandler
 from src.api.parsers.xml.i3d_parser import I3dParser
 from src.api.services.aws.aws_service import AwsService
+from src.api.services.maps.soil_map_service import SoilMapService
 
 
 class InfoLayerHandler(BaseXmlHandler[I3dModel]):
@@ -29,6 +30,7 @@ class InfoLayerHandler(BaseXmlHandler[I3dModel]):
     ) -> None:
         super().__init__(db, aws_service)
         self.info_layer_repository = InfoLayerRepository(db)
+        self.soil_map_service = SoilMapService(db, aws_service)
 
     def process(self, map_obj: Map) -> None:
         """
@@ -64,7 +66,8 @@ class InfoLayerHandler(BaseXmlHandler[I3dModel]):
     def _store(self, map_obj: Map, parsed: I3dModel, **kwargs) -> None:
         """
         Store the parsed data in the database. A soil map declared in maps.xml
-        takes precedence over the i3d's.
+        takes precedence over the i3d's, and an i3d soil map pointing at a base
+        game map uses its converted copy.
 
         :param map_obj: The parent map.
         :param parsed: The parsed I3dModel.
@@ -72,8 +75,13 @@ class InfoLayerHandler(BaseXmlHandler[I3dModel]):
         soil_map_from_maps_xml = bool(map_obj.information.soil_map_path)
 
         for layer in parsed.info_layers:
-            if soil_map_from_maps_xml and layer.layer_key.lower() == SOIL_MAP_LAYER_KEY.lower():
-                continue
+            if layer.layer_key.lower() == SOIL_MAP_LAYER_KEY.lower():
+                if soil_map_from_maps_xml:
+                    continue
+
+                if SoilMapService.is_base_game_path(layer.path):
+                    self.soil_map_service.register(map_obj, layer.path)
+                    continue
 
             self.info_layer_repository.upsert(
                 map_id=map_obj.id,

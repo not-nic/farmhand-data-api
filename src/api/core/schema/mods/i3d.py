@@ -44,6 +44,7 @@ class InfoLayerModel(BaseModel):
     layer_key: str
     i3d_file_id: str | None = None
     grle_filename: str | None = None
+    path: str | None = None
     groups: list[InfoLayerGroupModel] = Field(default_factory=list)
 
 

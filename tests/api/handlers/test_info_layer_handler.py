@@ -33,3 +33,19 @@ class TestInfoLayerHandler:
 
         layers = InfoLayerRepository(db).get_by_map_id(map_obj.id)
         assert {layer.layer_key for layer in layers} == expected
+
+    def test_base_game_i3d_soil_map_is_registered(self, db, make_map, mocker):
+        map_obj = make_map()
+        MapInformationRepository(db).upsert(map_id=map_obj.id, soil_map_path=None)
+        db.refresh(map_obj)
+        handler = InfoLayerHandler(db, mocker.MagicMock())
+        register = mocker.patch.object(handler.soil_map_service, "register")
+        path = "$data/maps/mapEU/data/infoLayer_soilMaps.png"
+        parsed = I3dModel(info_layers=[
+            InfoLayerModel(layer_key="soilMap", grle_filename="infoLayer_soilMaps.grle", path=path),
+        ])
+
+        handler._store(map_obj, parsed)
+
+        register.assert_called_once_with(map_obj, path)
+        assert InfoLayerRepository(db).get_by_map_id(map_obj.id) == []
