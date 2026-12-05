@@ -134,6 +134,20 @@ class SoilType(StrEnum):
     SILTY_CLAY = "silty_clay"
 
 
+class SoilMapSource(StrEnum):
+    """
+    Where a map's soil types were computed from.
+
+        MAP - the map's own soil map, declared in maps.xml or the i3d.
+        BASE_GAME - a base game soil map referenced through a "$data/maps/" path.
+        GENERIC - Precision Farming's default, used when the map's soil map is missing.
+    """
+
+    MAP = "map"
+    BASE_GAME = "base_game"
+    GENERIC = "generic"
+
+
 class AreaType(StrEnum):
     """
     Area Type Enum used within a map.i3d file to split farmlands from unusable areas.

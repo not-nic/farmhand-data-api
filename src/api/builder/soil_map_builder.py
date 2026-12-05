@@ -14,18 +14,22 @@ from src.api.builder.base_layer_builder import (
     SOIL_MAP_LAYER_KEY,
     BaseMapLayerBuilder,
 )
-from src.api.constants import SoilType
+from src.api.constants import SoilMapSource, SoilType
+from src.api.core.config import settings
 from src.api.core.db.models import Farmland, Map
 from src.api.core.exceptions import LayerNotReadyError, MapBuilderError
 from src.api.core.logger import logger
 from src.api.core.repositories.farmland_repository import FarmlandRepository
+from src.api.core.repositories.map_information_repository import MapInformationRepository
 from src.api.core.schema.mods.i3d import I3dModel
+from src.api.services.aws.aws_service import AwsService
 
 
 class SoilMapBuilder(BaseMapLayerBuilder):
     """
     Class to create a soil type composition for each farmland within a
-    given map using a converted 'infoLayer_soilMap.grle'.
+    given map using a converted 'infoLayer_soilMap.grle', falling back to
+    Precision Farming's generic soil map when the map has none.
     """
 
     # The soil map has no Option list in the i3d, its values are fixed.
@@ -33,9 +37,18 @@ class SoilMapBuilder(BaseMapLayerBuilder):
         value: soil_type.value for value, soil_type in enumerate(SoilType)
     }
 
+    # Soil type is channels 0-1, channel 2 is Precision Farming's cover flag.
+    SOIL_TYPE_MASK = 0b11
+
+    # Precision Farming's default soil map, used when a map's own is missing.
+    GENERIC_SOIL_MAP_KEY = "base-soil-maps/generic.png"
+
     def __init__(self, db: Session) -> None:
         super().__init__(db)
         self.farmland_repository = FarmlandRepository(db)
+        self.map_information_repository = MapInformationRepository(db)
+        self.resources_bucket = AwsService(bucket_name=settings.AWS_S3_RESOURCES_BUCKET_NAME)
+        self._generic_pixels: np.ndarray | None = None
 
     def get_pending_map_ids(self) -> set[int]:
         """
@@ -48,7 +61,7 @@ class SoilMapBuilder(BaseMapLayerBuilder):
     def process_map(self, map_obj: Map, parsed_i3d: I3dModel | None) -> None:
         """
         Compute and persist soil type composition for a given map. Maps
-        without a soil map get an empty composition.
+        without a soil map use Precision Farming's generic one, as the game does.
 
         :param map_obj: (Map) The map to process.
         :param parsed_i3d: (I3dModel) Unused, the soil map has no Option list.
@@ -61,16 +74,11 @@ class SoilMapBuilder(BaseMapLayerBuilder):
         if not farmlands:
             return
 
-        if not self.info_layer_repository.get_by_map_and_key(map_id, SOIL_MAP_LAYER_KEY):
-            logger.info("[%s]: Map %d has no soil map.", self.name, map_id)
-            for farmland in farmlands:
-                self.farmland_repository.update(farmland, soil_types={})
-            return
-
         started_at: float = time.perf_counter()
 
         try:
-            composition = self._compute_composition(map_id)
+            source, soil_pixels = self._load_soil_map(map_id)
+            composition = self._compute_composition(map_id, soil_pixels)
         except LayerNotReadyError as exc:
             logger.debug("[%s]: Skipping map %d — %s", self.name, map_id, exc)
             return
@@ -85,26 +93,71 @@ class SoilMapBuilder(BaseMapLayerBuilder):
             self.farmland_repository.update(farmland, soil_types=soil_types)
             found_count += bool(soil_types)
 
+        if map_obj.information:
+            self.map_information_repository.update(map_obj.information, soil_map_source=source)
+
         elapsed: float = time.perf_counter() - started_at
         logger.info(
-            "[%s]: Map %d — %d/%d farmland(s) soil types computed in %.2fs.",
+            "[%s]: Map %d — %d/%d farmland(s) soil types computed from the %s soil map in %.2fs.",
             self.name,
             map_id,
             found_count,
             len(farmlands),
+            source.value,
             elapsed,
         )
 
-    def _compute_composition(self, map_id: int) -> dict[int, dict[str, float]]:
+    def _load_soil_map(self, map_id: int) -> tuple[SoilMapSource, np.ndarray]:
+        """
+        Load the map's soil map layer, or the generic soil map if it has none.
+
+        :param map_id: (int) The map to load a soil map for.
+        :raises LayerNotReadyError: If the soil map isn't ingested or uploaded yet.
+        :return: (tuple) The soil map's source and its pixels.
+        """
+        layer = self.info_layer_repository.get_by_map_and_key(map_id, SOIL_MAP_LAYER_KEY)
+
+        if not layer:
+            return SoilMapSource.GENERIC, self._load_generic_pixels()
+
+        # Base game soil maps are shared resources, with no .grle of their own.
+        source = SoilMapSource.MAP if layer.grle_filename else SoilMapSource.BASE_GAME
+        return source, self._load_layer_pixels(map_id, SOIL_MAP_LAYER_KEY)
+
+    def _load_generic_pixels(self) -> np.ndarray:
+        """
+        Load the generic soil map once from the resources bucket.
+
+        :raises LayerNotReadyError: If the generic soil map hasn't been uploaded.
+        :return: (np.ndarray) The generic soil map's pixels.
+        """
+        if self._generic_pixels is None:
+            try:
+                content = self.resources_bucket.get_content_from_uri(
+                    self.resources_bucket.build_uri(self.GENERIC_SOIL_MAP_KEY)
+                )
+            except self.resources_bucket.s3.exceptions.NoSuchKey as exc:
+                raise LayerNotReadyError(
+                    f"generic soil map '{self.GENERIC_SOIL_MAP_KEY}' not uploaded."
+                ) from exc
+
+            self._generic_pixels = self._load_pixels(content)
+
+        return self._generic_pixels
+
+    def _compute_composition(
+        self, map_id: int, soil_pixels: np.ndarray
+    ) -> dict[int, dict[str, float]]:
         """
         Calculate what percentage of each farmland is covered by each soil type.
 
         :param map_id: (int) The map to process.
+        :param soil_pixels: (np.ndarray) The soil map's pixels.
         :return: (dict) {farmland_number: {soil_type: percentage}}
         """
         farmlands_pixels = self._load_layer_pixels(map_id, FARMLANDS_LAYER_KEY)
-        soil_pixels: np.ndarray = self._match_shape(
-            self._load_layer_pixels(map_id, SOIL_MAP_LAYER_KEY), farmlands_pixels
+        soil_types: np.ndarray = self._match_shape(
+            soil_pixels & self.SOIL_TYPE_MASK, farmlands_pixels
         )
 
-        return self._composition(farmlands_pixels, soil_pixels, self.SOIL_TYPE_KEYS)
+        return self._composition(farmlands_pixels, soil_types, self.SOIL_TYPE_KEYS)
