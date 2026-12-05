@@ -275,7 +275,7 @@ class AwsService:
             response = self.s3.head_object(Bucket=self.bucket, Key=key)
             return response["ContentLength"]
         except ClientError as exc:
-            logger.warning("Failed to get size for '%s': %s", key, exc)
+            logger.debug("Failed to get size for '%s': %s", key, exc)
             raise
 
     def delete_prefix(self, prefix: str) -> int:
