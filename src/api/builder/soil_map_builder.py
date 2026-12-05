@@ -41,7 +41,7 @@ class SoilMapBuilder(BaseMapLayerBuilder):
     SOIL_TYPE_MASK = 0b11
 
     # Precision Farming's default soil map, used when a map's own is missing.
-    GENERIC_SOIL_MAP_KEY = "base-soil-maps/generic.png"
+    GENERIC_SOIL_MAP_KEY = "precision-farming-soil-maps/generic.png"
 
     def __init__(self, db: Session) -> None:
         super().__init__(db)
@@ -77,7 +77,7 @@ class SoilMapBuilder(BaseMapLayerBuilder):
         started_at: float = time.perf_counter()
 
         try:
-            source, soil_pixels = self._load_soil_map(map_id)
+            source, soil_pixels = self._load_soil_map(map_obj)
             composition = self._compute_composition(map_id, soil_pixels)
         except LayerNotReadyError as exc:
             logger.debug("[%s]: Skipping map %d — %s", self.name, map_id, exc)
@@ -97,24 +97,26 @@ class SoilMapBuilder(BaseMapLayerBuilder):
             self.map_information_repository.update(map_obj.information, soil_map_source=source)
 
         elapsed: float = time.perf_counter() - started_at
+        soil_map: str = "a custom" if source is SoilMapSource.MAP else f"the {source.value}"
         logger.info(
-            "[%s]: Map %d — %d/%d farmland(s) soil types computed from the %s soil map in %.2fs.",
+            "[%s]: Map %d — %d/%d farmland(s) soil types assigned from %s soil map in %.2fs.",
             self.name,
             map_id,
             found_count,
             len(farmlands),
-            source.value,
+            soil_map,
             elapsed,
         )
 
-    def _load_soil_map(self, map_id: int) -> tuple[SoilMapSource, np.ndarray]:
+    def _load_soil_map(self, map_obj: Map) -> tuple[SoilMapSource, np.ndarray]:
         """
         Load the map's soil map layer, or the generic soil map if it has none.
 
-        :param map_id: (int) The map to load a soil map for.
+        :param map_obj: (Map) The map to load a soil map for.
         :raises LayerNotReadyError: If the soil map isn't ingested or uploaded yet.
         :return: (tuple) The soil map's source and its pixels.
         """
+        map_id = map_obj.id
         layer = self.info_layer_repository.get_by_map_and_key(map_id, SOIL_MAP_LAYER_KEY)
 
         if not layer:

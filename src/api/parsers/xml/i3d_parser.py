@@ -44,21 +44,22 @@ class I3dParser(BaseXmlParser[I3dModel]):
         Get the fileIds and corresponding filename from an i3d file.
 
         :param root: (Element) The root element of the parsed .i3d file.
-        :return: (dict) mapping fileId to its .grle filename.
+        :return: (dict) mapping fileId to its filename as written, e.g. "data/infoLayer_farmlands.png".
         """
-        files = {}
-        for file in root.iter("File"):
-            file_id = file.get("fileId")
-            filename = file.get("filename")
+        return {
+            file.get("fileId"): file.get("filename")
+            for file in root.iter("File")
+            if file.get("fileId") and file.get("filename")
+        }
 
-            if not file_id or not filename:
-                continue
-
-            basename = filename.rsplit("/", 1)[-1]
-            stem = basename.rsplit(".", 1)[0]
-            files[file_id] = f"{stem}.grle"
-
-        return files
+    @staticmethod
+    def _grle_filename(path: str) -> str:
+        """
+        :param path: An i3d file path, e.g. "data/infoLayer_farmlands.png".
+        :return: The .grle filename extraction stores it under, e.g. "infoLayer_farmlands.grle".
+        """
+        stem = path.rsplit("/", 1)[-1].rsplit(".", 1)[0]
+        return f"{stem}.grle"
 
     def _get_info_layers(self, root: Element, files: dict[str, str]) -> list[InfoLayerModel]:
         """
@@ -77,12 +78,14 @@ class I3dParser(BaseXmlParser[I3dModel]):
                 continue
 
             file_id = element.get("fileId")
+            path = files.get(file_id)
 
             layers.append(
                 InfoLayerModel(
                     layer_key=name,
                     i3d_file_id=file_id,
-                    grle_filename=files.get(file_id, f"infoLayer_{name}.grle"),
+                    grle_filename=self._grle_filename(path) if path else f"infoLayer_{name}.grle",
+                    path=path,
                     groups=self._get_groups(element),
                 )
             )
