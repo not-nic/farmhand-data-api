@@ -2,35 +2,37 @@
 API Routes for Farming Simulator Maps.
 
 Routes:
-    - GET /maps: Get all maps and their information.
+    - GET /maps: Get map previews.
     - GET /maps/{map_id}: Get a map by its ModHub ID.
 """
 
 from fastapi import APIRouter, HTTPException, status
 
+from src.api.constants import FarmhandMapFilters
 from src.api.core.dependencies import SessionDep
 from src.api.core.schema.maps import (
+    MapPreviewsResponse,
     MapResponse,
-    MapsResponse,
 )
 from src.api.services.maps.map_service import MapService
 
 router = APIRouter(prefix="/maps", tags=["Maps"])
 
 
-@router.get("/", status_code=status.HTTP_200_OK)
-async def get_maps(db: SessionDep) -> MapsResponse:
+@router.get("", status_code=status.HTTP_200_OK)
+async def get_maps(
+    db: SessionDep,
+    category: FarmhandMapFilters | None = None,
+) -> MapPreviewsResponse:
     """
-    Get all stored Farming Simulator maps.
+    Get a preview of every available map.
     :param db: Database session dependency.
-    :return: List of maps and their data.
+    :param category: (Optional) restrict to a single map category, e.g. "map_europe".
+    :return: Map previews, ordered by name.
     """
     try:
-        maps = MapService(db).get_maps()
-        return MapsResponse(
-            maps=[MapResponse.from_map(m) for m in maps],
-            count=len(maps),
-        )
+        previews = MapService(db).get_map_previews(category=category)
+        return MapPreviewsResponse(maps=previews, count=len(previews))
     except ValueError as exc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc))
 
@@ -52,4 +54,3 @@ async def get_map_by_id(map_id: int, db: SessionDep) -> MapResponse:
         return MapResponse.from_map(map_obj)
     except ValueError as exc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc))
-

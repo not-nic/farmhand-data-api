@@ -62,7 +62,7 @@ async def get_vehicle(db: SessionDep, id: UUID) -> VehicleResponseModel:
     return VehicleResponseModel.from_vehicle(vehicle)
 
 
-@router.get("/")
+@router.get("")
 async def get_all_vehicles(
     db: SessionDep, category: str | None = None, brand: str | None = None
 ) -> VehiclesResponseModel:

@@ -126,7 +126,9 @@ class MapResponse(BaseModel):
         :param map_obj: A given map database object.
         :return: A re-structured map pydantic model.
         """
-        description: str | None = map_obj.mod_description.description if map_obj.mod_description else None
+        description: str | None = (
+            map_obj.mod_description.description if map_obj.mod_description else None
+        )
         tagline: str | None = map_obj.mod_description.tagline if map_obj.mod_description else None
         width: int | None = map_obj.information.width if map_obj.information else None
         height: int | None = map_obj.information.height if map_obj.information else None
@@ -164,15 +166,35 @@ class MapResponse(BaseModel):
         )
 
 
-class MapsResponse(BaseModel):
+class MapPreviewResponse(BaseModel):
     """
-    Pydantic model response object containing multiple maps.
+    Pydantic response model for a lightweight map preview.
     """
 
-    maps: list[MapResponse]
+    id: int
+    name: str
+    category: FarmhandMapFilters
+    author: str
+    version: str
+    release_date: str
+    tagline: str | None = None
+    width: int | None = None
+    height: int | None = None
+    icon_uri: str | None = None
+    overview_uri: str | None = None
+    farmland_count: int
+    starting_farmland_count: int
+
+    model_config = ConfigDict(arbitrary_types_allowed=True)
+
+
+class MapPreviewsResponse(BaseModel):
+    """
+    Pydantic response model for a list of map previews.
+    """
+
+    maps: list[MapPreviewResponse]
     count: int
-
-    model_config = ConfigDict(from_attributes=True, arbitrary_types_allowed=True)
 
 
 class MapUploadResponse(BaseModel):
