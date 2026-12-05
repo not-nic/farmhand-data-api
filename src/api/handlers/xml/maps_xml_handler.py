@@ -117,7 +117,7 @@ class MapsXmlHandler(BaseXmlHandler[MapsXmlModel]):
 
         if not asset_uri and not self._is_extracted(map_obj, grle_filename):
             logger.warning(
-                "[%s]: '%s' (%d) soil map '%s' not found, skipping.",
+                "[%s]: '%s' (%d) soil map '%s' not found, the generic soil map will be used.",
                 self.name,
                 map_obj.name,
                 map_obj.id,

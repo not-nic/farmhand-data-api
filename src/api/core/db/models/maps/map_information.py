@@ -5,12 +5,13 @@ SQLAlchemy model for a map's parsed maps.xml information.
 from typing import TYPE_CHECKING
 from uuid import uuid7
 
-from sqlalchemy import UUID, ForeignKey, Integer, String
+from sqlalchemy import UUID, Enum, ForeignKey, Integer, String
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 if TYPE_CHECKING:
     from src.api.core.db.models.maps import Map
 
+from src.api.constants import SoilMapSource
 from src.api.core.db.models._model_base import SqlAlchemyBase
 
 
@@ -30,6 +31,7 @@ class MapInformation(SqlAlchemyBase):
         fields_filename: Filename of the fields config XML.
         fill_types_filename: Filename of the fill types config XML.
         soil_map_path: Precision Farming soil map path, e.g. "$data/maps/mapEU/data/soilMap.grle".
+        soil_map_source: Where the farmlands' soil types were computed from.
     """
 
     __tablename__ = "map_information"
@@ -46,5 +48,8 @@ class MapInformation(SqlAlchemyBase):
     fields_filename: Mapped[str | None] = mapped_column(String(255), nullable=True)
     fill_types_filename: Mapped[str | None] = mapped_column(String(255), nullable=True)
     soil_map_path: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    soil_map_source: Mapped[SoilMapSource | None] = mapped_column(
+        Enum(SoilMapSource, native_enum=False, length=20), nullable=True
+    )
 
     map: Mapped[Map] = relationship("Map", back_populates="information")
