@@ -19,6 +19,8 @@ class MapBuilderService:
     from them.
     """
 
+    BUILDABLE_STATUSES = (IngestionStatus.PARSED, IngestionStatus.COMPLETE)
+
     def __init__(self, db: Session) -> None:
         self.map_service = MapService(db)
         self.map_builder = MapBuilder(db)
@@ -47,9 +49,12 @@ class MapBuilderService:
             logger.warning("[MapBuilderService]: Map %d not found — skipping.", map_id)
             return
 
-        if map_obj.ingestion_status == IngestionStatus.FAILED:
+        # A map awaiting or mid-parse may still register layers, e.g. its soil map.
+        if map_obj.ingestion_status not in self.BUILDABLE_STATUSES:
             logger.debug(
-                "[MapBuilderService]: Skipping map %d — ingestion status is FAILED.", map_id
+                "[MapBuilderService]: Skipping map %d — ingestion status is %s.",
+                map_id,
+                map_obj.ingestion_status,
             )
             return
 
