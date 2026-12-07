@@ -7,6 +7,7 @@ from fastapi import APIRouter
 
 from src.api.routes import (
     asset_routes,
+    crop_routes,
     data_routes,
     map_routes,
     scrape_routes,
@@ -21,3 +22,4 @@ api_router.include_router(data_routes.router)
 api_router.include_router(stat_routes.router)
 api_router.include_router(asset_routes.router)
 api_router.include_router(vehicle_routes.router)
+api_router.include_router(crop_routes.router)

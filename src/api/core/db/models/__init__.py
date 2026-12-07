@@ -5,7 +5,15 @@ they can be imported by:
 """
 
 from src.api.core.db.models.assets import Asset
-from src.api.core.db.models.maps import Farmland, InfoLayer, Map, MapInformation, MapVehicle
+from src.api.core.db.models.crops import Crop
+from src.api.core.db.models.maps import (
+    Farmland,
+    InfoLayer,
+    Map,
+    MapCrop,
+    MapInformation,
+    MapVehicle,
+)
 from src.api.core.db.models.mods import Dependency, ModDescription
 from src.api.core.db.models.vehicles import (
     Vehicle,
@@ -25,5 +33,6 @@ __all__ = [
     "VehicleMotorConfiguration",
     "VehicleFillUnitConfiguration",
     "MapVehicle",
+    "Crop",
+    "MapCrop",
 ]
-

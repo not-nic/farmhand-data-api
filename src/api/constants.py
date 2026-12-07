@@ -98,6 +98,7 @@ class XmlHandler(StrEnum):
     MAPS = "maps"
     INFO_LAYERS = "info_layers"
     FARMLANDS = "farmlands"
+    CROPS = "crops"
 
     @staticmethod
     def names(handlers: Iterable[XmlHandler]) -> str:
@@ -132,6 +133,20 @@ class SoilType(StrEnum):
     SANDY_LOAM = "sandy_loam"
     LOAM = "loam"
     SILTY_CLAY = "silty_clay"
+
+
+class MapCropOrigin(StrEnum):
+    """
+    Where a map crop's data came from.
+
+        BASE - the base game catalogue crop, used as-is.
+        OVERRIDE - a map-authored foliage XML replacing a catalogue crop of the same fruit type.
+        CUSTOM - a map-authored foliage XML for a fruit type not in the catalogue.
+    """
+
+    BASE = "base"
+    OVERRIDE = "override"
+    CUSTOM = "custom"
 
 
 class SoilMapSource(StrEnum):

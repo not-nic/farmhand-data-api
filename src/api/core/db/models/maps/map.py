@@ -10,7 +10,7 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 if TYPE_CHECKING:
     from src.api.core.db.models.assets import Asset
-    from src.api.core.db.models.maps import Farmland, InfoLayer, MapInformation, MapVehicle
+    from src.api.core.db.models.maps import Farmland, InfoLayer, MapCrop, MapInformation, MapVehicle
     from src.api.core.db.models.mods import ChangeLog, Dependency, ModDescription
 
 from src.api.constants import IngestionStatus
@@ -90,4 +90,8 @@ class Map(SqlAlchemyBase):
 
     vehicles: Mapped[list[MapVehicle]] = relationship(
         "MapVehicle", back_populates="map", cascade="all, delete-orphan"
+    )
+
+    crops: Mapped[list[MapCrop]] = relationship(
+        "MapCrop", back_populates="map", cascade="all, delete-orphan", order_by="MapCrop.name"
     )

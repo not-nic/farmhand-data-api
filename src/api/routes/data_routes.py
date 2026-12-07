@@ -5,10 +5,12 @@ from fastapi import APIRouter, BackgroundTasks, HTTPException, Query, status
 from src.api.builder.farmland_builder import FarmlandBuilder
 from src.api.constants import IngestionStatus, XmlHandler
 from src.api.core.dependencies import SessionDep
-from src.api.core.exceptions import VehicleBundleError
+from src.api.core.exceptions import CropBundleError, VehicleBundleError
 from src.api.core.schema.maps.farmlands import FarmlandRescaleRequest
+from src.api.services.crops.crop_service import CropService
 from src.api.services.maps.map_ingestion_service import MapIngestionService
 from src.api.services.vehicles.vehicle_service import VehicleService
+from src.api.tasks.crop_tasks import ingest_crop_bundle
 from src.api.tasks.vehicle_tasks import ingest_vehicle_bundle
 
 router = APIRouter(prefix="/data", tags=["Data"])
@@ -155,6 +157,45 @@ async def ingest_vehicles(
 
     background_tasks.add_task(ingest_vehicle_bundle, key)
     return {"message": f"Started vehicle ingest from '{key}'", "key": key}
+
+
+@router.post("/crops/ingest", status_code=status.HTTP_202_ACCEPTED)
+async def ingest_crops(
+    db: SessionDep,
+    background_tasks: BackgroundTasks,
+    key: Annotated[
+        str | None,
+        Query(
+            description=(
+                "Object key of a crop bundle in the resources bucket, e.g. "
+                f"'{CropService.BUNDLE_PREFIX}crops-1.25.1.0-20261206.zip'. "
+                "Defaults to the newest bundle."
+            )
+        ),
+    ] = None,
+):
+    """
+    Ingest the crop catalogue from a crop bundle uploaded to the resources bucket.
+    The ingest runs in the background, its summary is logged.
+
+    :param db: The database session dependency.
+    :param background_tasks: The Background tasks dependency.
+    :param key: (str | None) The bundle's object key, or None for the newest bundle.
+    :raises HTTPException: 400 if the key is not a .zip, 404 if no such bundle exists.
+    """
+    if key is not None and not key.lower().endswith(".zip"):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="key must be a .zip crop bundle.",
+        )
+
+    try:
+        key = CropService(db).resolve_bundle_key(key)
+    except CropBundleError as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from None
+
+    background_tasks.add_task(ingest_crop_bundle, key)
+    return {"message": f"Started crop ingest from '{key}'", "key": key}
 
 
 @router.post("/{mod_id}/rescale", status_code=status.HTTP_200_OK)

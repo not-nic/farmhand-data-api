@@ -27,7 +27,7 @@ from src.api.core.schema.vehicles import (
     VehicleIngestResult,
     VehicleXmlModel,
 )
-from src.api.parsers.xml.vehicles.l10n_parser import L10n, L10nXmlParser
+from src.api.parsers.xml.l10n_parser import L10n, L10nXmlParser
 from src.api.parsers.xml.vehicles.store_configurations_parser import (
     StoreConfigurationsXmlParser,
 )

@@ -6,6 +6,7 @@ from datetime import UTC, datetime, timedelta
 from apscheduler.triggers.cron import CronTrigger
 from apscheduler.triggers.interval import IntervalTrigger
 
+from src.api.core.config import settings
 from src.api.tasks.map_tasks import (
     download_pending_maps,
     extract_files_from_maps,
@@ -29,6 +30,7 @@ base_scheduler.add_job(JobModel(
     id="get_new_maps",
     name="Scrape ModHub for new Farming Simulator maps",
     group="discovery",
+    enabled=settings.GET_NEW_MAPS,
 ))
 
 
@@ -43,7 +45,7 @@ base_scheduler.add_job(JobModel(
     name="Download PENDING maps to S3",
     group="pipeline",
     executor="downloads",
-    enabled=False
+    enabled=settings.DOWNLOAD_PENDING_MAPS,
 ))
 
 
@@ -57,6 +59,7 @@ base_scheduler.add_job(JobModel(
     id="extract_files_from_maps",
     name="Extract files from DOWNLOADED maps",
     group="pipeline",
+    enabled=settings.EXTRACT_FILES_FROM_MAPS,
 ))
 
 
@@ -67,7 +70,7 @@ base_scheduler.add_job(JobModel(
     id="parse_map_xml",
     name="Parse XML for extracted maps",
     group="pipeline",
-
+    enabled=settings.PARSE_MAP_XML,
 ))
 
 
@@ -77,6 +80,7 @@ base_scheduler.add_job(JobModel(
     id="process_map_data",
     name="Build map information",
     group="pipeline",
+    enabled=settings.PROCESS_MAP_DATA,
 ))
 
 
@@ -87,6 +91,7 @@ base_scheduler.add_job(JobModel(
     id="generate_map_assets",
     name="Convert and upload pending map assets",
     group="pipeline",
+    enabled=settings.GENERATE_MAP_ASSETS,
 ))
 
 
@@ -105,6 +110,7 @@ base_scheduler.add_job(JobModel(
     id="process_info_layers",
     name="Convert pending info layer GRLE files to PNG",
     group="pipeline",
+    enabled=settings.PROCESS_INFO_LAYERS,
 ))
 
 
@@ -115,5 +121,5 @@ base_scheduler.add_job(JobModel(
     id="retry_stalled_downloads",
     name="Reset stalled DOWNLOADING maps back to PENDING",
     group="recovery",
-    enabled=False
+    enabled=settings.RETRY_STALLED_DOWNLOADS,
 ))

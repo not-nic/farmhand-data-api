@@ -39,6 +39,16 @@ class BaseSettingsConfig(BaseSettings):
     SCHEDULER_THREAD_POOL_SIZE: int = 8
     DOWNLOAD_EXECUTOR_MAX_WORKERS: int = 4
 
+    # Scheduled map tasks, named after their job ids. Set one to False to skip scheduling it.
+    GET_NEW_MAPS: bool = True
+    DOWNLOAD_PENDING_MAPS: bool = True
+    EXTRACT_FILES_FROM_MAPS: bool = True
+    PARSE_MAP_XML: bool = True
+    PROCESS_MAP_DATA: bool = True
+    GENERATE_MAP_ASSETS: bool = True
+    PROCESS_INFO_LAYERS: bool = True
+    RETRY_STALLED_DOWNLOADS: bool = True
+
 
 class Settings(BaseSettingsConfig):
     """

@@ -16,6 +16,7 @@ from src.api.constants import IngestionStatus, XmlHandler
 from src.api.core.db.models import Map
 from src.api.core.logger import logger
 from src.api.handlers.xml.base_xml_handler import BaseXmlHandler
+from src.api.handlers.xml.crops_xml_handler import CropsXmlHandler
 from src.api.handlers.xml.farmland_xml_handler import FarmlandsXmlHandler
 from src.api.handlers.xml.i3d.info_layer_handler import InfoLayerHandler
 from src.api.handlers.xml.maps_xml_handler import MapsXmlHandler
@@ -57,6 +58,7 @@ class MapXmlParserService:
             ModDescHandler(db, aws, assets),
             VehiclesXmlHandler(db, aws, assets),
             MapsXmlHandler(db, aws, assets),
+            CropsXmlHandler(db, aws, assets),
             InfoLayerHandler(db, aws),
             FarmlandsXmlHandler(db, aws),
         ]
