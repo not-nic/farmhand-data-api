@@ -49,11 +49,11 @@ class InfoLayerRepository(Repository[InfoLayer]):
         )
 
     def upsert(
-            self,
-            map_id: int,
-            layer_key: str,
-            grle_filename: str | None = None,
-            i3d_file_id: str | None = None,
+        self,
+        map_id: int,
+        layer_key: str,
+        grle_filename: str | None = None,
+        i3d_file_id: str | None = None,
     ) -> InfoLayer:
         """
         Upsert the InfoLayer for the given map and layer_key.

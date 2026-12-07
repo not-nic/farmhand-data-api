@@ -248,7 +248,9 @@ class TestVehicleLabels:
                 },
             ],
         )
-        [unit] = FillUnitConfigurationResponseModel.model_validate(fill_unit).model_dump()["fill_units"]
+        [unit] = FillUnitConfigurationResponseModel.model_validate(fill_unit).model_dump()[
+            "fill_units"
+        ]
         assert unit["fill_type_categories"] == ["Auger Wagon"]
 
     def test_parser_reads_trailer_fill_type_categories(self):
@@ -339,8 +341,13 @@ class TestVehicleLabels:
 
         fills = VehicleService._merge_fill_units(
             [FillUnitConfigModel(index=1, name="Plastic", price=0)],
-            [FillUnitConfigModel(index=1, name="$l10n_configuration_valueDefault",
-                                 fill_units=[FillUnitModel(fill_types=["DIESEL"], capacity=400)])],
+            [
+                FillUnitConfigModel(
+                    index=1,
+                    name="$l10n_configuration_valueDefault",
+                    fill_units=[FillUnitModel(fill_types=["DIESEL"], capacity=400)],
+                )
+            ],
         )
         assert fills[0].name == "Plastic" and fills[0].fill_units[0].fill_types == ["DIESEL"]
 
@@ -348,9 +355,15 @@ class TestVehicleLabels:
         ("path", "expected"),
         [
             # As the FS25_StoreDump mod writes DLC store images.
-            ("$pdlc/fishPack/vehicles/ropa/keiler2/store_a.png", "pdlc/fishPack/vehicles/ropa/keiler2/store_a.png"),
+            (
+                "$pdlc/fishPack/vehicles/ropa/keiler2/store_a.png",
+                "pdlc/fishPack/vehicles/ropa/keiler2/store_a.png",
+            ),
             ("$pdlcdir$fishPack/vehicles/a/a.xml", "pdlc/fishPack/vehicles/a/a.xml"),
-            ("C:/Steam/Farming Simulator 25/pdlc/fishPack/vehicles/a/a.xml", "pdlc/fishPack/vehicles/a/a.xml"),
+            (
+                "C:/Steam/Farming Simulator 25/pdlc/fishPack/vehicles/a/a.xml",
+                "pdlc/fishPack/vehicles/a/a.xml",
+            ),
             ("$data/vehicles/fendt/vario700/vario700.xml", "vehicles/fendt/vario700/vario700.xml"),
             ("$pdlc/fishPack/objects/pallets/a/a.xml", None),
             # Pumps & Hoses and Straw Harvest nest their content under "<pack>/data/".
@@ -362,8 +375,10 @@ class TestVehicleLabels:
                 "$pdlc/pumpsAndHosesPack/data/vehicles/schouten/ac115/store_ac115.png",
                 "pdlc/pumpsAndHosesPack/vehicles/schouten/ac115/store_ac115.png",
             ),
-            ("$pdlcdir$strawHarvestPack/data/vehicles/krone/premos5000/premos5000.xml",
-             "pdlc/strawHarvestPack/vehicles/krone/premos5000/premos5000.xml"),
+            (
+                "$pdlcdir$strawHarvestPack/data/vehicles/krone/premos5000/premos5000.xml",
+                "pdlc/strawHarvestPack/vehicles/krone/premos5000/premos5000.xml",
+            ),
             ("$pdlc/pumpsAndHosesPack/data/placeables/pump/pump.xml", None),
             # Precision Farming is an official DLC installed as a mod; other mods stay out.
             (
@@ -375,7 +390,10 @@ class TestVehicleLabels:
                 "pdlc/precisionFarming/vehicles/johnDeere/r975i/store_r975i.png",
             ),
             ("$moddir$FS25_precisionFarming/placeables/station/station.xml", None),
-            ("C:/Users/x/Documents/My Games/FarmingSimulator2025/mods/FS25_Tractor/vehicles/a/a.xml", None),
+            (
+                "C:/Users/x/Documents/My Games/FarmingSimulator2025/mods/FS25_Tractor/vehicles/a/a.xml",
+                None,
+            ),
             ("$moddir$FS25_x/vehicles/a/a.xml", None),
         ],
     )
@@ -383,5 +401,7 @@ class TestVehicleLabels:
         assert normalise_config_path(path) == expected
 
     def test_strip_dlc_prefix(self):
-        assert strip_dlc_prefix("pdlc/skyAgriculturePack/vehicles/a/b/b.xml") == "vehicles/a/b/b.xml"
+        assert (
+            strip_dlc_prefix("pdlc/skyAgriculturePack/vehicles/a/b/b.xml") == "vehicles/a/b/b.xml"
+        )
         assert strip_dlc_prefix("vehicles/a/b/b.xml") == "vehicles/a/b/b.xml"

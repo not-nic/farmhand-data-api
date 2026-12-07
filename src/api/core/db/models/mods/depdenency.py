@@ -26,8 +26,8 @@ class Dependency(SqlAlchemyBase):
         id: a UUID of the dependency
         mod_id: The Name of the Dependency.
     """
+
     __tablename__ = "mod_dependencies"
 
     id: Mapped[UUID] = mapped_column(UUID, primary_key=True, default=uuid7)
     mod_id: Mapped[str] = mapped_column(String(255), nullable=False, unique=True, index=True)
-

@@ -37,7 +37,9 @@ class TestDataRoutes:
 
         assert response.status_code == status.HTTP_202_ACCEPTED
         assert "handlers: vehicles" in response.json()["message"]
-        mock_reingest_map.assert_called_once_with(1, IngestionStatus.EXTRACTED, [XmlHandler.VEHICLES])
+        mock_reingest_map.assert_called_once_with(
+            1, IngestionStatus.EXTRACTED, [XmlHandler.VEHICLES]
+        )
 
     def test_reingest_all_maps_with_handlers_and_extracted_stage(
         self, client: TestClient, mocker, db
@@ -121,22 +123,24 @@ class TestDataRoutes:
         """
         mock_reingest_map = mocker.patch.object(MapIngestionService, "reingest_map")
 
-        response = client.post(self.REINGEST_MAP_URL, params={"stage": IngestionStatus.PENDING.value})
+        response = client.post(
+            self.REINGEST_MAP_URL, params={"stage": IngestionStatus.PENDING.value}
+        )
 
         assert response.status_code == status.HTTP_202_ACCEPTED
         assert "handlers" not in response.json()["message"]
         mock_reingest_map.assert_called_once_with(1, IngestionStatus.PENDING, None)
 
-    def test_reingest_all_maps_without_handlers_is_unchanged(
-        self, client: TestClient, mocker, db
-    ):
+    def test_reingest_all_maps_without_handlers_is_unchanged(self, client: TestClient, mocker, db):
         """
         Omitting 'handlers' entirely should preserve existing behaviour and
         call the service with handlers=None.
         """
         mock_reingest_all_maps = mocker.patch.object(MapIngestionService, "reingest_all_maps")
 
-        response = client.post(self.REINGEST_ALL_URL, params={"stage": IngestionStatus.PENDING.value})
+        response = client.post(
+            self.REINGEST_ALL_URL, params={"stage": IngestionStatus.PENDING.value}
+        )
 
         assert response.status_code == status.HTTP_202_ACCEPTED
         assert "handlers" not in response.json()["message"]
@@ -171,13 +175,17 @@ class TestDataRoutes:
         )
         task = mocker.patch("src.api.routes.data_routes.ingest_vehicle_bundle")
 
-        response = client.post(self.INGEST_VEHICLES_URL, params={"key": "vehicle-bundles/missing.zip"})
+        response = client.post(
+            self.INGEST_VEHICLES_URL, params={"key": "vehicle-bundles/missing.zip"}
+        )
 
         assert response.status_code == status.HTTP_404_NOT_FOUND
         task.assert_not_called()
 
     def test_ingest_vehicles_key_must_be_a_zip(self, client: TestClient, db):
-        response = client.post(self.INGEST_VEHICLES_URL, params={"key": "vehicle-bundles/storeItems_en.xml"})
+        response = client.post(
+            self.INGEST_VEHICLES_URL, params={"key": "vehicle-bundles/storeItems_en.xml"}
+        )
 
         assert response.status_code == status.HTTP_400_BAD_REQUEST
 

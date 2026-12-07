@@ -35,6 +35,14 @@ class CropRepository(Repository[Crop]):
             .first()
         )
 
+    def delete_by_fruit_types(self, fruit_types: list[str]) -> None:
+        """
+        Delete crops by fruit type, without committing.
+        :param fruit_types: Upper-case fruit types.
+        """
+        if fruit_types:
+            self.db.query(self.model).filter(self.model.fruit_type.in_(fruit_types)).delete()
+
     def upsert_all(self, crops: list[Crop]) -> None:
         """
         Upsert crops by fruit_type in one transaction, only updating columns set on each.

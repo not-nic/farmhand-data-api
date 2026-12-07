@@ -30,6 +30,7 @@ class Crop(SqlAlchemyBase):
         nitrogen_targets: Precision Farming nitrogen target per soil type, or None.
         yield_potential: Precision Farming yield potential per soil type, or None.
         nitrogen_per_kg_ha: Nitrogen target on loam soil, or None.
+        seed_rates: Precision Farming seed rates by level ("low", "medium", "high"), or None.
         default_crop: Whether the crop is in a map's default fruit type list.
 
     Required fields when creating a new crop: fruit_type, name, config_path, yield_liters_per_sqm.
@@ -53,4 +54,5 @@ class Crop(SqlAlchemyBase):
     nitrogen_targets: Mapped[dict | None] = mapped_column(JSON, nullable=True)
     yield_potential: Mapped[dict | None] = mapped_column(JSON, nullable=True)
     nitrogen_per_kg_ha: Mapped[float | None] = mapped_column(Float, nullable=True)
+    seed_rates: Mapped[dict | None] = mapped_column(JSON, nullable=True)
     default_crop: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)

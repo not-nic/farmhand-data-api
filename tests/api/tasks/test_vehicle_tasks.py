@@ -17,7 +17,9 @@ class TestVehicleTasks:
         The task runs after the response is sent, so errors are logged instead of raised.
         """
         session = mocker.MagicMock()
-        mocker.patch.object(vehicle_tasks, "db_session").return_value.__enter__.return_value = session
+        mocker.patch.object(
+            vehicle_tasks, "db_session"
+        ).return_value.__enter__.return_value = session
         mocker.patch.object(
             VehicleService, "ingest_from_bucket", side_effect=VehicleBundleError("bad bundle")
         )

@@ -2,6 +2,7 @@
 Python module containing an AWS service to interact with AWS managed services through
 boto3, primarily S3 / MinIO buckets.
 """
+
 import io
 from collections.abc import Iterator
 from io import BytesIO
@@ -123,10 +124,7 @@ class AwsService:
         object_key = f"{mod_id}/{file_name}"
         try:
             self.s3.upload_fileobj(
-                BytesIO(file_obj),
-                self.bucket,
-                object_key,
-                Config=TRANSFER_CONFIG
+                BytesIO(file_obj), self.bucket, object_key, Config=TRANSFER_CONFIG
             )
             return f"s3://{self.bucket}/{object_key}"
         except ClientError as exc:
@@ -152,7 +150,7 @@ class AwsService:
                     self.bucket,
                     key,
                     ExtraArgs={"ContentType": extension_to_content_type(relative_path.suffix)},
-                    Config=TRANSFER_CONFIG
+                    Config=TRANSFER_CONFIG,
                 )
                 logger.debug("Uploading '%s' to %s ", key, self.bucket)
             except ClientError as exc:
@@ -194,10 +192,7 @@ class AwsService:
         """
         try:
             self.s3.download_file(
-                Bucket=self.bucket,
-                Key=key,
-                Filename=download_location,
-                Config=TRANSFER_CONFIG
+                Bucket=self.bucket, Key=key, Filename=download_location, Config=TRANSFER_CONFIG
             )
         except ClientError as exc:
             logger.warning("Failed to download '%s' from %s: %s", key, self.bucket, str(exc))
@@ -302,7 +297,9 @@ class AwsService:
                 )
 
                 deleted += len(objects)
-            logger.debug("Deleted %d object(s) under prefix '%s' from %s.", deleted, prefix, self.bucket)
+            logger.debug(
+                "Deleted %d object(s) under prefix '%s' from %s.", deleted, prefix, self.bucket
+            )
             return deleted
         except ClientError as exc:
             logger.warning("Failed to delete prefix '%s' from %s: %s", prefix, self.bucket, exc)

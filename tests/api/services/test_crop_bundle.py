@@ -21,6 +21,7 @@ from tests.crop_xml import (
     GRAPE,
     L10N,
     LAWN,
+    LOADED_FRUIT_TYPES,
     MAIZE,
     POTATO,
     PRECISION_FARMING,
@@ -39,6 +40,15 @@ def make_bundle(files: dict[str, bytes | str]) -> bytes:
     return buffer.getvalue()
 
 
+def _entries(bundle: bytes) -> list[tuple[str, bytes]]:
+    """
+    :param bundle: A zip's bytes.
+    :return: Its entry names and content.
+    """
+    with ZipFile(BytesIO(bundle)) as zf:
+        return [(name, zf.read(name)) for name in zf.namelist()]
+
+
 @pytest.fixture
 def bundle() -> bytes:
     return make_bundle(
@@ -46,6 +56,7 @@ def bundle() -> bytes:
             "manifest.json": json.dumps({"format_version": 1, "game_version": "1.25.1.0"}),
             "maps/maps_fillTypes.xml": FILL_TYPES,
             "maps/maps_fruitTypes.xml": FRUIT_TYPES,
+            "loadedFruitTypes.xml": LOADED_FRUIT_TYPES,
             "PrecisionFarming.xml": PRECISION_FARMING,
             "l10n_en.xml": L10N,
             "foliage/barley/barley.xml": BARLEY,
@@ -96,10 +107,38 @@ class TestCropBundle:
         grape = crops["GRAPE"]
         assert grape.default_crop is False
 
+    def test_crops_the_game_does_not_load_are_skipped_and_removed(self, service, db, bundle):
+        service.ingest_bundle(bundle)
+        without_maize = make_bundle(
+            {
+                **dict(_entries(bundle)),
+                "loadedFruitTypes.xml": b"""<fruitTypes>
+<fruitType name="BARLEY" shownOnMap="true"/>
+<fruitType name="POTATO" shownOnMap="true"/>
+<fruitType name="GRAPE" shownOnMap="true"/>
+<fruitType name="MAIZE" shownOnMap="false"/>
+</fruitTypes>""",
+            }
+        )
+
+        result = service.ingest_bundle(without_maize)
+
+        assert result.crops_upserted == 3
+        assert {c.fruit_type for c in db.query(Crop).all()} == {"BARLEY", "POTATO", "GRAPE"}
+
+    def test_loaded_fruit_types_are_required(self, service, bundle):
+        trimmed = make_bundle(
+            {name: content for name, content in _entries(bundle) if name != "loadedFruitTypes.xml"}
+        )
+
+        with pytest.raises(CropBundleError, match="loadedFruitTypes"):
+            service.ingest_bundle(trimmed)
+
     def test_crops_without_a_price_are_recorded_as_missing(self, service):
         trimmed = make_bundle(
             {
                 "maps/maps_fillTypes.xml": b"<map><fillTypes/></map>",
+                "loadedFruitTypes.xml": LOADED_FRUIT_TYPES,
                 "foliage/barley/barley.xml": BARLEY,
             }
         )
@@ -112,6 +151,7 @@ class TestCropBundle:
         bundle_without_pf = make_bundle(
             {
                 "maps/maps_fillTypes.xml": FILL_TYPES,
+                "loadedFruitTypes.xml": LOADED_FRUIT_TYPES,
                 "foliage/barley/barley.xml": BARLEY,
             }
         )
@@ -140,6 +180,7 @@ class TestCropBundle:
         later = make_bundle(
             {
                 "maps/maps_fillTypes.xml": FILL_TYPES,
+                "loadedFruitTypes.xml": LOADED_FRUIT_TYPES,
                 "foliage/barley/barley.xml": BARLEY,
             }
         )

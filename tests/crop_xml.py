@@ -54,6 +54,13 @@ FRUIT_TYPES = b"""<map><fruitTypes>
 <fruitType filename="$data/foliage/potato/potato.xml"/>
 </fruitTypes></map>"""
 
+LOADED_FRUIT_TYPES = b"""<fruitTypes>
+<fruitType name="BARLEY" shownOnMap="true"/>
+<fruitType name="MAIZE" shownOnMap="true"/>
+<fruitType name="POTATO" shownOnMap="true"/>
+<fruitType name="GRAPE" shownOnMap="true"/>
+</fruitTypes>"""
+
 PRECISION_FARMING = b"""<precisionFarming><nitrogenMap><fruitRequirements>
 <fruitRequirement fruitTypeName="BARLEY">
     <soil soilTypeIndex="1" targetLevel="120" reduction="100" yieldPotential="0.8"/>

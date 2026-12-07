@@ -49,4 +49,3 @@ class ModDescription(SqlAlchemyBase):
     items_filename: Mapped[str | None] = mapped_column(String(255), nullable=True)
 
     map: Mapped[Map] = relationship("Map", back_populates="mod_description")
-

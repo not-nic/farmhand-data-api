@@ -35,17 +35,17 @@ class MapIngestionService:
     """
 
     def __init__(
-            self,
-            db: Session,
-            map_service: MapService | None = None,
-            scraper_service: MapScrapingService | None = None,
-            download_service: MapDownloadService | None = None,
-            extraction_service: MapExtractionService | None = None,
-            xml_parser_service: MapXmlParserService | None = None,
-            aws_service: AwsService | None = None,
-            recovery_service: MapRecoveryService | None = None,
-            info_layer_repository: InfoLayerRepository | None = None,
-            farmland_repository: FarmlandRepository | None = None,
+        self,
+        db: Session,
+        map_service: MapService | None = None,
+        scraper_service: MapScrapingService | None = None,
+        download_service: MapDownloadService | None = None,
+        extraction_service: MapExtractionService | None = None,
+        xml_parser_service: MapXmlParserService | None = None,
+        aws_service: AwsService | None = None,
+        recovery_service: MapRecoveryService | None = None,
+        info_layer_repository: InfoLayerRepository | None = None,
+        farmland_repository: FarmlandRepository | None = None,
     ):
         self.map_service = map_service or MapService(db)
         self.scraper_service = scraper_service or MapScrapingService(db)
@@ -91,9 +91,7 @@ class MapIngestionService:
 
             scraped_count += 1
 
-        logger.info(
-            "Successfully scraped '%d' maps from the ModHub.", scraped_count
-        )
+        logger.info("Successfully scraped '%d' maps from the ModHub.", scraped_count)
 
     def download_pending_maps(self) -> None:
         """
@@ -105,7 +103,9 @@ class MapIngestionService:
             logger.info("Map downloads disabled — skipping download_pending_maps.")
             return
 
-        pending_maps = self.map_service.get_maps_by_status(IngestionStatus.PENDING)[:settings.MAX_MAP_DOWNLOADS]
+        pending_maps = self.map_service.get_maps_by_status(IngestionStatus.PENDING)[
+            : settings.MAX_MAP_DOWNLOADS
+        ]
 
         if not pending_maps:
             return
@@ -164,10 +164,10 @@ class MapIngestionService:
         pass
 
     def reingest_map(
-            self,
-            map_id: int,
-            stage: IngestionStatus,
-            handlers: Collection[XmlHandler] | None = None,
+        self,
+        map_id: int,
+        stage: IngestionStatus,
+        handlers: Collection[XmlHandler] | None = None,
     ) -> None:
         """
         Manually reingest a map from a given stage.
@@ -248,9 +248,9 @@ class MapIngestionService:
         logger.info("Reingest complete for '%s' (%d).", map_obj.name, map_obj.id)
 
     def reingest_all_maps(
-            self,
-            stage: IngestionStatus,
-            handlers: Collection[XmlHandler] | None = None,
+        self,
+        stage: IngestionStatus,
+        handlers: Collection[XmlHandler] | None = None,
     ) -> None:
         """
         Reset every map to a given stage for the scheduler to pick up.
@@ -308,7 +308,9 @@ class MapIngestionService:
         maps = self.map_service.get_maps_with_data_uri()
 
         if not maps:
-            logger.info("No maps with extracted data to re-run %s XML on.", XmlHandler.names(handlers))
+            logger.info(
+                "No maps with extracted data to re-run %s XML on.", XmlHandler.names(handlers)
+            )
             return
 
         reingested_count = 0
@@ -331,9 +333,9 @@ class MapIngestionService:
         )
 
     def _reset_downstream_ingestion(
-            self,
-            map_obj: Map,
-            handlers: Collection[XmlHandler] | None = None,
+        self,
+        map_obj: Map,
+        handlers: Collection[XmlHandler] | None = None,
     ) -> None:
         """
         Reset the info layers and farmlands of a map so their jobs reprocess them.
@@ -400,9 +402,7 @@ class MapIngestionService:
             self.aws_service.delete_object(key=archive_key)
 
         except (MapProcessingError, BadZipFile, ClientError) as exc:
-            logger.error(
-                "Failed to extract map '%s' (%d): %s", map_obj.name, map_obj.id, exc
-            )
+            logger.error("Failed to extract map '%s' (%d): %s", map_obj.name, map_obj.id, exc)
             self.map_service.update_map(
                 map_obj,
                 ingestion_status=IngestionStatus.FAILED,

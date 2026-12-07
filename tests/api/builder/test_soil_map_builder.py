@@ -97,16 +97,12 @@ class TestSoilMapBuilder:
 
         builder.process_map(Map(id=MAP_ID, information=information), None)
 
-        update_source.assert_called_once_with(
-            information, soil_map_source=SoilMapSource.BASE_GAME
-        )
+        update_source.assert_called_once_with(information, soil_map_source=SoilMapSource.BASE_GAME)
 
     def test_process_map_without_soil_map_uses_generic(
         self, builder, farmlands, update_source, mocker
     ):
-        mocker.patch.object(
-            builder.info_layer_repository, "get_by_map_and_key", return_value=None
-        )
+        mocker.patch.object(builder.info_layer_repository, "get_by_map_and_key", return_value=None)
         mocker.patch.object(builder, "_load_layer_pixels", return_value=FARMLANDS_PIXELS)
         get_content = mocker.patch.object(
             builder.resources_bucket, "get_content_from_uri", return_value=b"png"
@@ -125,9 +121,7 @@ class TestSoilMapBuilder:
         update_source.assert_called_once_with(information, soil_map_source=SoilMapSource.GENERIC)
 
     def test_process_map_skips_until_generic_uploaded(self, builder, farmlands, mocker):
-        mocker.patch.object(
-            builder.info_layer_repository, "get_by_map_and_key", return_value=None
-        )
+        mocker.patch.object(builder.info_layer_repository, "get_by_map_and_key", return_value=None)
         mocker.patch.object(
             builder.resources_bucket,
             "get_content_from_uri",
@@ -157,7 +151,9 @@ class TestSoilMapBuilder:
         mocker.patch.object(
             builder.info_layer_repository, "get_by_map_and_key", return_value=soil_layer
         )
-        mocker.patch.object(builder, "_load_layer_pixels", side_effect=LayerNotReadyError("not ready"))
+        mocker.patch.object(
+            builder, "_load_layer_pixels", side_effect=LayerNotReadyError("not ready")
+        )
         update = mocker.patch.object(builder.farmland_repository, "update")
 
         builder.process_map(Map(id=MAP_ID), None)

@@ -42,10 +42,10 @@ class AssetsService:
         )
 
     def register_asset_from_filename(
-            self,
-            map_id: int,
-            filename: str,
-            asset_type: AssetType,
+        self,
+        map_id: int,
+        filename: str,
+        asset_type: AssetType,
     ) -> Asset:
         """
         Convert a raw .dds filename to its target output format, and build
@@ -66,13 +66,13 @@ class AssetsService:
         )
 
     def ingest_asset(
-            self,
-            map_id: int,
-            data_uri: str,
-            filename: str,
-            asset_type: AssetType,
-            *,
-            force: bool = False,
+        self,
+        map_id: int,
+        data_uri: str,
+        filename: str,
+        asset_type: AssetType,
+        *,
+        force: bool = False,
     ) -> Asset:
         """
         Store and register an asset, converting it only when needed.
@@ -84,7 +84,9 @@ class AssetsService:
         :param force: Re-convert and re-upload even if already registered.
         :return: The created or updated Asset.
         """
-        converted_filename: str = self.image_converter.convert_filename(filename, self.OUTPUT_FORMAT)
+        converted_filename: str = self.image_converter.convert_filename(
+            filename, self.OUTPUT_FORMAT
+        )
         asset_uri: str = self.build_asset_uri(
             map_id,
             converted_filename,
@@ -107,10 +109,10 @@ class AssetsService:
         )
 
     def store_converted_image(
-            self,
-            map_id: int,
-            data_uri: str,
-            filename: str,
+        self,
+        map_id: int,
+        data_uri: str,
+        filename: str,
     ) -> str:
         """
         Get a given raw .dds from the 'ingest' bucket, convert it, and upload
@@ -121,7 +123,9 @@ class AssetsService:
         :param filename: The original .dds filename from the XML.
         :return: Full S3 URI of the stored (original size) asset.
         """
-        converted_filename: str = self.image_converter.convert_filename(filename, self.OUTPUT_FORMAT)
+        converted_filename: str = self.image_converter.convert_filename(
+            filename, self.OUTPUT_FORMAT
+        )
         asset_key: str = self.build_asset_key(map_id, converted_filename)
 
         self.convert_and_store(
@@ -134,11 +138,11 @@ class AssetsService:
         return self.build_asset_uri(map_id, converted_filename)
 
     def convert_and_store(
-            self,
-            source_uri: str,
-            asset_key: str,
-            output_format: str,
-            content_type: ContentType,
+        self,
+        source_uri: str,
+        asset_key: str,
+        output_format: str,
+        content_type: ContentType,
     ) -> str:
         """
         Get a raw .dds from the 'ingest' bucket, convert it, and upload it
@@ -166,11 +170,11 @@ class AssetsService:
         return uri
 
     def register_asset(
-            self,
-            map_id: int,
-            asset_type: AssetType,
-            filename: str,
-            asset_uri: str,
+        self,
+        map_id: int,
+        asset_type: AssetType,
+        filename: str,
+        asset_uri: str,
     ) -> Asset:
         """
         Upsert the Asset record for an image that already exists in S3.
@@ -208,9 +212,7 @@ class AssetsService:
         """
         logger.debug("[Assets Service]: Resolving URI '%s'.", uri)
         return self.public_url_signer.generate_pre_signed_url(
-            key_from_s3_uri(uri),
-            "get_object",
-            expiration_time
+            key_from_s3_uri(uri), "get_object", expiration_time
         )
 
     @staticmethod

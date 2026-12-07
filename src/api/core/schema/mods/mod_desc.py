@@ -55,6 +55,7 @@ class DependencyResponse(BaseModel):
     """
     Pydantic response model for map dependencies.
     """
+
     mod_id: str
     model_config = ConfigDict(from_attributes=True)
 
@@ -80,4 +81,3 @@ class ModDescriptionResponse(BaseModel):
     tagline: str | None = None
 
     model_config = ConfigDict(from_attributes=True)
-

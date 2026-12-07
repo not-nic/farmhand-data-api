@@ -42,11 +42,11 @@ class MapXmlParserService:
     RETRY_COOLDOWN_MINUTES = 30
 
     def __init__(
-            self,
-            db: Session,
-            map_service: MapService | None = None,
-            aws_service: AwsService | None = None,
-            assets_service: AssetsService | None = None,
+        self,
+        db: Session,
+        map_service: MapService | None = None,
+        aws_service: AwsService | None = None,
+        assets_service: AssetsService | None = None,
     ) -> None:
         self.map_service = map_service or MapService(db)
 
@@ -74,9 +74,11 @@ class MapXmlParserService:
         started = perf_counter()
         errors: list[str] = []
 
-        to_run = self.handlers if handlers is None else [
-            handler for handler in self.handlers if handler.key in handlers
-        ]
+        to_run = (
+            self.handlers
+            if handlers is None
+            else [handler for handler in self.handlers if handler.key in handlers]
+        )
 
         for handler in to_run:
             try:
@@ -154,9 +156,9 @@ class MapXmlParserService:
         return is_past_retry_cooldown(map_obj, self.RETRY_COOLDOWN_MINUTES)
 
     def _update_ingestion_result(
-            self,
-            map_obj: Map,
-            errors: list[str],
+        self,
+        map_obj: Map,
+        errors: list[str],
     ) -> None:
         """
         Mark the map as failed if any handlers report an error when parsing
@@ -172,7 +174,7 @@ class MapXmlParserService:
                 map_obj,
                 ingestion_status=IngestionStatus.FAILED,
                 ingestion_error="; ".join(errors),
-                ingestion_updated_at=now
+                ingestion_updated_at=now,
             )
             logger.error(
                 "[MapXmlParserService]: Marked '%s' (%d) as FAILED after %d handler error(s).",
@@ -186,5 +188,5 @@ class MapXmlParserService:
             map_obj,
             ingestion_status=IngestionStatus.PARSED,
             ingestion_error=None,
-            ingestion_updated_at=now
+            ingestion_updated_at=now,
         )

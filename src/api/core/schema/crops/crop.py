@@ -8,6 +8,9 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict
 
+from src.api.constants import SeedRateLevel
+from src.api.core.schema.crops.precision_farming import SeedRateModel
+
 
 class CropResponse(BaseModel):
     """
@@ -28,6 +31,7 @@ class CropResponse(BaseModel):
     nitrogen_targets: dict[str, float] | None = None
     yield_potential: dict[str, float] | None = None
     nitrogen_per_kg_ha: float | None = None
+    seed_rates: dict[SeedRateLevel, SeedRateModel] | None = None
     default_crop: bool
 
     model_config = ConfigDict(from_attributes=True)

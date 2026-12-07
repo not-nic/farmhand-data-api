@@ -83,9 +83,7 @@ class SoilMapBuilder(BaseMapLayerBuilder):
             logger.debug("[%s]: Skipping map %d — %s", self.name, map_id, exc)
             return
         except ClientError as exc:
-            raise MapBuilderError(
-                f"{self.name} failed to fetch a layer for map {map_id}."
-            ) from exc
+            raise MapBuilderError(f"{self.name} failed to fetch a layer for map {map_id}.") from exc
 
         found_count: int = 0
         for farmland in farmlands:

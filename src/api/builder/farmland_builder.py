@@ -85,8 +85,7 @@ class FarmlandBuilder(BaseMapLayerBuilder):
             return
 
         farmlands_layer: InfoLayer | None = self.info_layer_repository.get_by_map_and_key(
-            map_id,
-            FARMLANDS_LAYER_KEY
+            map_id, FARMLANDS_LAYER_KEY
         )
 
         if not farmlands_layer or not farmlands_layer.is_ingested:
@@ -117,9 +116,7 @@ class FarmlandBuilder(BaseMapLayerBuilder):
             image_bytes: bytes = self.aws_service.get_content_from_uri(farmlands_layer.asset_uri)
             pixels: np.ndarray = self._load_pixels(image_bytes)
             geometry: dict[int, dict] = self._extract_geometry(
-                pixels,
-                map_obj.information.width,
-                unbuyable_values
+                pixels, map_obj.information.width, unbuyable_values
             )
         except ClientError as exc:
             raise MapBuilderError(
@@ -156,12 +153,12 @@ class FarmlandBuilder(BaseMapLayerBuilder):
         )
 
     def rescale_farmlands(
-            self,
-            map_id: int,
-            offset_x: float,
-            offset_y: float,
-            scale_x: float = 1.0,
-            scale_y: float = 1.0,
+        self,
+        map_id: int,
+        offset_x: float,
+        offset_y: float,
+        scale_x: float = 1.0,
+        scale_y: float = 1.0,
     ) -> dict:
         """
         Apply a linear scale+offset transform to a map's stored farmland coordinates.
@@ -203,7 +200,12 @@ class FarmlandBuilder(BaseMapLayerBuilder):
         logger.info(
             "[%s]: Rescaled %d farmland(s) on map %d (offset=%s,%s scale=%s,%s).",
             self.name,
-            len(farmlands_with_geometry), map_id, offset_x, offset_y, scale_x, scale_y,
+            len(farmlands_with_geometry),
+            map_id,
+            offset_x,
+            offset_y,
+            scale_x,
+            scale_y,
         )
 
         return {
@@ -220,10 +222,10 @@ class FarmlandBuilder(BaseMapLayerBuilder):
         }
 
     def _extract_geometry(
-            self,
-            pixels: np.ndarray,
-            map_width_meters: int,
-            unbuyable_values: set[int],
+        self,
+        pixels: np.ndarray,
+        map_width_meters: int,
+        unbuyable_values: set[int],
     ) -> dict[int, dict]:
         """
         Extract the coordinates of a map's farmland and its size in hectares.
@@ -278,14 +280,10 @@ class FarmlandBuilder(BaseMapLayerBuilder):
         :return: (float) Pixels per hectare.
         """
         meters_per_pixel: float = map_width_meters / image_width_px
-        return 10_000 / (meters_per_pixel ** 2)
+        return 10_000 / (meters_per_pixel**2)
 
     @classmethod
-    def _field_polygon(
-            cls,
-            mask: np.ndarray,
-            coordinate_scale: float = 1.0
-    ) -> list[list[int]]:
+    def _field_polygon(cls, mask: np.ndarray, coordinate_scale: float = 1.0) -> list[list[int]]:
         """
         Find the largest polygon boundary within a map's farmland pixel mask.
         Only one contour is kept to keep the storage size small.
@@ -302,12 +300,11 @@ class FarmlandBuilder(BaseMapLayerBuilder):
         cleaned: np.ndarray = cls._clean_mask(mask)
 
         contours: tuple[np.ndarray, ...]
-        contours, _ = cv2.findContours(
-            cleaned, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE
-        )
+        contours, _ = cv2.findContours(cleaned, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
 
         qualifying: list[np.ndarray] = [
-            contour for contour in contours
+            contour
+            for contour in contours
             if cv2.contourArea(contour) >= cls.MIN_CONTOUR_PIXELS
             and cls._fill_ratio(cleaned, contour) >= cls.MIN_CONTOUR_FILL_RATIO
         ]
@@ -326,8 +323,7 @@ class FarmlandBuilder(BaseMapLayerBuilder):
 
         if coordinate_scale != 1.0:
             coordinates = [
-                [round(x * coordinate_scale), round(y * coordinate_scale)]
-                for x, y in coordinates
+                [round(x * coordinate_scale), round(y * coordinate_scale)] for x, y in coordinates
             ]
 
         return coordinates
@@ -376,7 +372,7 @@ class FarmlandBuilder(BaseMapLayerBuilder):
         # coordinate space, so a bitwise AND leaves only the pixels that are
         # both inside the polygon and belong to this farmland. Dividing that
         # count by the polygon's own area gives the occupied fraction.
-        occupied: int = int((mask[y:y + height, x:x + width] & interior).sum())
+        occupied: int = int((mask[y : y + height, x : x + width] & interior).sum())
         return occupied / area
 
     @classmethod

@@ -7,9 +7,10 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, field_validator
 
-from src.api.constants import FarmhandMapFilters
+from src.api.constants import FarmhandMapFilters, SeedRateLevel
 from src.api.core.db.models import Map, MapCrop, MapVehicle
 from src.api.core.schema.assets import AssetResponse
+from src.api.core.schema.crops.precision_farming import SeedRateModel
 from src.api.core.schema.maps.farmlands import FarmlandResponse
 from src.api.core.schema.mods.mod_desc import (
     ChangeLogResponse,
@@ -114,6 +115,7 @@ class MapCropResponse(BaseModel):
     nitrogen_targets: dict[str, float] | None = None
     yield_potential: dict[str, float] | None = None
     nitrogen_per_kg_ha: float | None = None
+    seed_rates: dict[SeedRateLevel, SeedRateModel] | None = None
 
     model_config = ConfigDict(from_attributes=True)
 

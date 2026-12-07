@@ -44,14 +44,16 @@ def _aws(mocker, responses: dict[str, bytes]):
 
 def _barley_crop(**fields) -> Crop:
     return Crop(
-        fruit_type="BARLEY",
-        name="Barley",
-        config_path="foliage/barley/barley.xml",
-        yield_liters_per_sqm=0.96,
-        seed_liters_per_sqm=0.0265,
-        default_crop=True,
-        price_per_liter=0.313,
-        **fields,
+        **{
+            "fruit_type": "BARLEY",
+            "name": "Barley",
+            "config_path": "foliage/barley/barley.xml",
+            "yield_liters_per_sqm": 0.96,
+            "seed_liters_per_sqm": 0.0265,
+            "default_crop": True,
+            "price_per_liter": 0.313,
+            **fields,
+        }
     )
 
 
@@ -75,10 +77,10 @@ class TestCropsXmlHandlerResolve:
         map_obj = make_map(data_uri="s3://bucket/map")
         handler = CropsXmlHandler(db, None)
 
-        resolved = handler._resolve(map_obj, b"<map></map>")
+        resolved = {c.fruit_type: c for c in handler._resolve(map_obj, b"<map></map>")}
 
-        assert {c.fruit_type for c in resolved} == {"BARLEY"}
-        assert resolved[0].origin == MapCropOrigin.BASE
+        assert list(resolved) == ["BARLEY", "MAIZE"]
+        assert {c.origin for c in resolved.values()} == {MapCropOrigin.BASE}
 
     def test_map_authored_foliage_matching_the_catalogue_is_an_override(self, db, make_map, mocker):
         db.add(_barley_crop())
@@ -102,6 +104,67 @@ class TestCropsXmlHandlerResolve:
         assert entry.origin == MapCropOrigin.OVERRIDE
         assert entry.fruit_type == "BARLEY"
         assert entry.name == "Barley"
+
+    def test_non_default_catalogue_crops_are_added_to_every_map(self, db, make_map, mocker):
+        db.add(_barley_crop())
+        db.add(
+            Crop(
+                fruit_type="ONION",
+                name="Onions",
+                config_path="foliage/onion/onion.xml",
+                yield_liters_per_sqm=3.5,
+                default_crop=False,
+                price_per_liter=0.2,
+            )
+        )
+        db.commit()
+        map_obj = make_map(data_uri="s3://bucket/map")
+        aws = _aws(
+            mocker,
+            {
+                "s3://bucket/map/config/fruitTypes.xml": (
+                    b'<map><fruitTypes><fruitType filename="maps/foliage/rye/rye.xml"/>'
+                    b"</fruitTypes></map>"
+                ),
+                "s3://bucket/map/extra/crops/rye.xml": RYE_FOLIAGE,
+                "s3://bucket/map/config/fillTypes.xml": (
+                    b'<map><fillTypes><fillType name="ONION">'
+                    b'<economy pricePerLiter="0.9"/></fillType></fillTypes></map>'
+                ),
+            },
+        )
+        handler = CropsXmlHandler(db, aws)
+        map_xml = b"""<map>
+<fruitTypes filename="maps/config/fruitTypes.xml"/>
+<fillTypes filename="maps/config/fillTypes.xml"/>
+</map>"""
+
+        resolved = {c.fruit_type: c for c in handler._resolve(map_obj, map_xml)}
+
+        assert set(resolved) == {"RYE", "ONION"}
+        assert resolved["ONION"].origin == MapCropOrigin.BASE
+        assert resolved["ONION"].config_path == "$data/foliage/onion/onion.xml"
+        assert resolved["ONION"].price_per_liter == 0.9
+
+    def test_a_non_default_crop_the_map_lists_is_not_duplicated(self, db, make_map, mocker):
+        db.add(_barley_crop(default_crop=False))
+        db.commit()
+        map_obj = make_map(data_uri="s3://bucket/map")
+        aws = _aws(
+            mocker,
+            {
+                "s3://bucket/map/config/fruitTypes.xml": (
+                    b'<map><fruitTypes><fruitType filename="$data/foliage/barley/barley.xml"/>'
+                    b"</fruitTypes></map>"
+                ),
+            },
+        )
+        handler = CropsXmlHandler(db, aws)
+        map_xml = b'<map><fruitTypes filename="maps/config/fruitTypes.xml"/></map>'
+
+        resolved = handler._resolve(map_obj, map_xml)
+
+        assert [c.fruit_type for c in resolved] == ["BARLEY"]
 
     def test_map_authored_foliage_absent_from_the_catalogue_is_custom(self, db, make_map, mocker):
         map_obj = make_map(data_uri="s3://bucket/map")
@@ -177,6 +240,29 @@ class TestCropsXmlHandlerResolve:
 
         assert entry.price_per_liter == 0.5
         assert entry.nitrogen_per_kg_ha == 999.0
+
+    def test_map_seed_rate_map_overrides_the_catalogue(self, db, make_map, mocker):
+        db.add(
+            _barley_crop(
+                seed_rates={"low": {"seeds_per_sqm": 160.0, "liters_per_sqm": 0.0192}},
+            )
+        )
+        db.commit()
+        map_obj = make_map(data_uri="s3://bucket/map")
+        aws = _aws(mocker, {})
+        handler = CropsXmlHandler(db, aws)
+        map_xml = b"""<map>
+<precisionFarming><seedRateMap><fruitTypes>
+<fruitType name="BARLEY">
+    <seedRates rates="200 260 320" usages="0.02 0.03 0.04"/>
+</fruitType>
+</fruitTypes></seedRateMap></precisionFarming>
+</map>"""
+
+        [entry] = handler._resolve(map_obj, map_xml)
+
+        assert entry.seed_rates["low"]["seeds_per_sqm"] == 200.0
+        assert entry.seed_rates["medium"]["seeds_per_sqm"] == 260.0
 
     def test_missing_fruit_types_file_falls_back_to_the_default_list(self, db, make_map, mocker):
         db.add(_barley_crop())

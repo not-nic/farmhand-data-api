@@ -1,6 +1,7 @@
 """
 Python module containing tests for the MapRecoveryService.
 """
+
 from datetime import UTC, datetime, timedelta
 
 import pytest
@@ -64,9 +65,7 @@ class TestReprocessStalledDownloads:
             ingestion_updated_at=datetime.now() - timedelta(minutes=2),
         )
 
-    def test_resets_stalled_map_to_pending(
-        self, map_service, map_recovery_service, stalled_map
-    ):
+    def test_resets_stalled_map_to_pending(self, map_service, map_recovery_service, stalled_map):
         """
         Test that a map stuck at DOWNLOADING beyond the threshold is reset to PENDING.
         """
@@ -75,9 +74,7 @@ class TestReprocessStalledDownloads:
         updated = map_service.get_map_by_id(stalled_map.id)
         assert updated.ingestion_status == IngestionStatus.PENDING
 
-    def test_records_error_message_on_reset(
-        self, map_service, map_recovery_service, stalled_map
-    ):
+    def test_records_error_message_on_reset(self, map_service, map_recovery_service, stalled_map):
         """
         Test that a stalled map has an ingestion_error when reset.
         """
@@ -99,13 +96,16 @@ class TestReprocessStalledDownloads:
         updated = map_service.get_map_by_id(active_downloading_map.id)
         assert updated.ingestion_status == IngestionStatus.DOWNLOADING
 
-    @pytest.mark.parametrize("status", [
-        IngestionStatus.PENDING,
-        IngestionStatus.DOWNLOADED,
-        IngestionStatus.EXTRACTING,
-        IngestionStatus.EXTRACTED,
-        IngestionStatus.FAILED,
-    ])
+    @pytest.mark.parametrize(
+        "status",
+        [
+            IngestionStatus.PENDING,
+            IngestionStatus.DOWNLOADED,
+            IngestionStatus.EXTRACTING,
+            IngestionStatus.EXTRACTED,
+            IngestionStatus.FAILED,
+        ],
+    )
     def test_does_not_affect_maps_in_other_statuses(
         self, map_service, map_recovery_service, map_model, status
     ):

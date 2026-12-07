@@ -69,9 +69,7 @@ class EnvironmentBuilder(BaseMapLayerBuilder):
                 f"{self.name} failed to compute area types for map {map_id}."
             ) from exc
         except ClientError as exc:
-            raise MapBuilderError(
-                f"{self.name} failed to fetch a layer for map {map_id}."
-            ) from exc
+            raise MapBuilderError(f"{self.name} failed to fetch a layer for map {map_id}.") from exc
 
         found_count: int = 0
         for farmland in farmlands:

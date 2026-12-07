@@ -82,4 +82,3 @@ class TestMapService:
         map_service = MapService(db)
         map_service.create_map(new_map)
         assert map_service.get_map_by_id(map_id) is not None
-

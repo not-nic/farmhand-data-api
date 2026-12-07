@@ -2,7 +2,7 @@
 Pydantic model for a crop's foliageType XML file.
 """
 
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict
 
 
 class FoliageCropModel(BaseModel):
@@ -18,8 +18,8 @@ class FoliageCropModel(BaseModel):
         needs_rolling: Whether the seeded ground needs rolling.
         root_crop: Whether the crop increases soil density when grown (e.g. potato, maize).
         planted_in: Months planting is allowed, in period order.
-        harvested_in: Months the crop becomes harvest-ready, ordered by how soon
-            after planting each is reached.
+        harvested_in: Months the crop is harvest-ready, from the first planting
+            month onwards.
     """
 
     fruit_type: str
@@ -31,3 +31,12 @@ class FoliageCropModel(BaseModel):
     root_crop: bool = False
     planted_in: list[str] = []
     harvested_in: list[str] = []
+
+    model_config = ConfigDict(from_attributes=True)
+
+    def crop_values(self) -> dict:
+        """
+        :return: The values a Crop or MapCrop row takes from this crop, i.e. every field
+            but its fruit_type and name.
+        """
+        return self.model_dump(exclude={"fruit_type", "name"})

@@ -112,11 +112,10 @@ class TestFoliageXmlParser:
 
         assert crop.harvested_in == ["April"]
 
-    def test_harvest_order_follows_step_not_calendar_offset(self):
+    def test_harvest_months_are_ordered_from_the_first_planting_period(self):
         """
-        Canola-style: two plantings reach harvest-ready at different step counts.
-        The result reached in fewer steps sorts first, even if its calendar
-        month falls after the other result's.
+        Two plantings reach harvest-ready in different months; both are kept, in
+        order from the first planting period (March) onwards.
         """
         xml = foliage_xml(
             states=(
@@ -140,7 +139,7 @@ class TestFoliageXmlParser:
         crop = FoliageXmlParser().parse(xml)
 
         assert crop.planted_in == ["March", "May"]
-        assert crop.harvested_in == ["June", "May"]
+        assert crop.harvested_in == ["May", "June"]
 
     def test_crop_that_never_reaches_a_harvest_state_has_no_harvest(self):
         """

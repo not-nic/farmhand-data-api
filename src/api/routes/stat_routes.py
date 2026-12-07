@@ -51,20 +51,22 @@ async def get_storage_stats(db: SessionDep):
         objects = aws_service.list_objects(prefix=f"{map_obj.id}/")
 
         zip_bytes = sum(
-            size for key, size in objects
-            if key == f"{map_obj.id}/{map_obj.zip_filename}"
+            size for key, size in objects if key == f"{map_obj.id}/{map_obj.zip_filename}"
         )
         extracted_bytes = sum(
-            size for key, size in objects
-            if key != f"{map_obj.id}/{map_obj.zip_filename}"
+            size for key, size in objects if key != f"{map_obj.id}/{map_obj.zip_filename}"
         )
 
-        stats.append(MapStorageStats(
-            map_id=map_obj.id,
-            map_name=map_obj.name,
-            zip_size_mb=round(zip_bytes / (1024 * 1024), 2) if zip_bytes else None,
-            extracted_size_mb=round(extracted_bytes / (1024 * 1024), 2) if extracted_bytes else None,
-        ))
+        stats.append(
+            MapStorageStats(
+                map_id=map_obj.id,
+                map_name=map_obj.name,
+                zip_size_mb=round(zip_bytes / (1024 * 1024), 2) if zip_bytes else None,
+                extracted_size_mb=round(extracted_bytes / (1024 * 1024), 2)
+                if extracted_bytes
+                else None,
+            )
+        )
 
     stats.sort(key=lambda s: s.total_size_mb, reverse=True)
 

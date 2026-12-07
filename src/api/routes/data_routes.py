@@ -43,8 +43,7 @@ async def reingest_mod(
     """
     if mod_type != "map":
         raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail=f"'{mod_type}' is not a valid mod_type."
+            status_code=status.HTTP_400_BAD_REQUEST, detail=f"'{mod_type}' is not a valid mod_type."
         )
 
     if stage not in MapIngestionService.VALID_STAGES:
@@ -94,8 +93,7 @@ async def reingest_all_mods(
     """
     if mod_type != "map":
         raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail=f"'{mod_type}' is not a valid mod_type."
+            status_code=status.HTTP_400_BAD_REQUEST, detail=f"'{mod_type}' is not a valid mod_type."
         )
 
     if stage not in MapIngestionService.VALID_STAGES:

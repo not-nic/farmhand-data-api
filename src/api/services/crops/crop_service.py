@@ -19,15 +19,14 @@ from src.api.core.exceptions import CropBundleError
 from src.api.core.logger import logger
 from src.api.core.repositories import CropRepository
 from src.api.core.schema.crops import (
-    PRECISION_FARMING_FIELDS,
     CropIngestResult,
     FoliageCropModel,
     PrecisionFarmingCropModel,
-    crop_values,
 )
 from src.api.parsers.xml.crops.fill_types_parser import FillTypesXmlParser
 from src.api.parsers.xml.crops.foliage_parser import FoliageXmlParser
 from src.api.parsers.xml.crops.fruit_types_parser import FruitTypesXmlParser
+from src.api.parsers.xml.crops.loaded_fruit_types_parser import LoadedFruitTypesXmlParser
 from src.api.parsers.xml.crops.precision_farming_parser import PrecisionFarmingXmlParser
 from src.api.parsers.xml.l10n_parser import L10n, L10nXmlParser
 from src.api.services.aws.aws_service import AwsService
@@ -45,6 +44,7 @@ class _BundleContents:
     default_paths: set[str]
     requirements: dict[str, PrecisionFarmingCropModel]
     texts: L10n
+    loaded_fruit_types: set[str]
 
 
 class CropService:
@@ -150,6 +150,9 @@ class CropService:
 
         fruit_types_name = self._find(names, "maps/maps_fruitTypes.xml")
         pf_name = self._find(names, "PrecisionFarming.xml")
+        loaded_name = self._find(names, "loadedFruitTypes.xml")
+        if loaded_name is None:
+            raise CropBundleError("Crop bundle has no loadedFruitTypes.xml.")
         l10n_name = next(
             (n for n in names if "/" not in n and n.startswith("l10n_") and n.endswith(".xml")),
             None,
@@ -166,6 +169,7 @@ class CropService:
             else set(),
             requirements=PrecisionFarmingXmlParser().parse(zf.read(pf_name)) if pf_name else {},
             texts=L10nXmlParser().parse(zf.read(l10n_name)) if l10n_name else L10n(),
+            loaded_fruit_types=LoadedFruitTypesXmlParser().parse(zf.read(loaded_name)),
         )
 
     def _check_manifest(self, zf: ZipFile, names: list[str]) -> str | None:
@@ -185,12 +189,13 @@ class CropService:
 
     def _upsert_crops(self, contents: _BundleContents) -> CropIngestResult:
         """
-        Parse each foliage XML and upsert it as a crop, in one transaction.
+        Upsert every crop the game loads, and remove any it doesn't, in one transaction.
         :param contents: The bundle's foliage XMLs and parsed shared files.
         :return: A summary of the ingest.
         """
         result = CropIngestResult(game_version=contents.game_version)
         crops: list[Crop] = []
+        not_loaded: list[str] = []
         for config_path, content in contents.foliage.items():
             try:
                 parsed = FoliageXmlParser().parse(content)
@@ -200,12 +205,18 @@ class CropService:
                 continue
             if parsed is None:
                 continue
+            if parsed.fruit_type not in contents.loaded_fruit_types:
+                not_loaded.append(parsed.fruit_type)
+                continue
 
             crop = self._to_crop(parsed, config_path, contents)
             if crop.price_per_liter is None:
                 result.missing_prices.append(crop.fruit_type)
             crops.append(crop)
 
+        if not_loaded:
+            logger.debug("[CropService]: Skipped crops the game doesn't load: %s", not_loaded)
+        self.crop_repository.delete_by_fruit_types(not_loaded)
         self.crop_repository.upsert_all(crops)
         result.crops_upserted = len(crops)
         return result
@@ -227,8 +238,8 @@ class CropService:
             config_path=config_path,
             default_crop=config_path in contents.default_paths,
             price_per_liter=contents.prices.get(parsed.fruit_type),
-            **crop_values(parsed),
-            **crop_values(requirement, PRECISION_FARMING_FIELDS),
+            **parsed.crop_values(),
+            **requirement.model_dump(mode="json"),
         )
 
     @staticmethod

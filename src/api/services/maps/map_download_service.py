@@ -1,6 +1,7 @@
 """
 Python module containing a class for downloading Mods from the ModHub and handling interaction with S3.
 """
+
 import time
 
 from botocore.exceptions import ClientError
@@ -16,10 +17,11 @@ class MapDownloadService:
     Python class to download mods from the ModHub and manage interaction
     with Archives and Map files within S3.
     """
+
     def __init__(
-            self,
-            mod_hub_service: ModHubService | None = None,
-            aws_service: AwsService | None = None,
+        self,
+        mod_hub_service: ModHubService | None = None,
+        aws_service: AwsService | None = None,
     ):
         self.mod_hub_service = mod_hub_service or ModHubService()
         self.aws_service = aws_service or AwsService()

@@ -25,10 +25,10 @@ class VehiclesXmlHandler(BaseXmlHandler[list[MapVehicleModel]]):
     key = XmlHandler.VEHICLES
 
     def __init__(
-            self,
-            db: Session,
-            aws_service: AwsService,
-            assets_service: AssetsService | None = None,
+        self,
+        db: Session,
+        aws_service: AwsService,
+        assets_service: AssetsService | None = None,
     ) -> None:
         super().__init__(db, aws_service, assets_service)
         self.vehicle_repository = VehicleRepository(db)

@@ -212,18 +212,33 @@ class TestAwsService:
         """
         aws_service = AwsService()
         pages = [
-            {"Contents": [
-                {"Key": "vehicle-bundles/a.zip", "LastModified": datetime(2026, 1, 1, tzinfo=UTC)},
-                {"Key": "vehicle-bundles/notes.txt", "LastModified": datetime(2026, 9, 1, tzinfo=UTC)},
-            ]},
-            {"Contents": [
-                {"Key": "vehicle-bundles/b.zip", "LastModified": datetime(2026, 6, 1, tzinfo=UTC)},
-            ]},
+            {
+                "Contents": [
+                    {
+                        "Key": "vehicle-bundles/a.zip",
+                        "LastModified": datetime(2026, 1, 1, tzinfo=UTC),
+                    },
+                    {
+                        "Key": "vehicle-bundles/notes.txt",
+                        "LastModified": datetime(2026, 9, 1, tzinfo=UTC),
+                    },
+                ]
+            },
+            {
+                "Contents": [
+                    {
+                        "Key": "vehicle-bundles/b.zip",
+                        "LastModified": datetime(2026, 6, 1, tzinfo=UTC),
+                    },
+                ]
+            },
         ]
         paginator = mocker.Mock(paginate=mocker.Mock(return_value=pages))
         mocker.patch.object(aws_service.s3, "get_paginator", return_value=paginator)
 
-        assert aws_service.get_latest_key("vehicle-bundles/", suffix=".zip") == "vehicle-bundles/b.zip"
+        assert (
+            aws_service.get_latest_key("vehicle-bundles/", suffix=".zip") == "vehicle-bundles/b.zip"
+        )
 
     def test_get_latest_key_returns_none_when_empty(self, mock_s3):
         assert AwsService().get_latest_key("vehicle-bundles/") is None

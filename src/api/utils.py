@@ -1,6 +1,7 @@
 """
 Farmhand util functions.
 """
+
 import re
 from datetime import datetime, timedelta
 
@@ -139,7 +140,7 @@ def official_dlc_mod_path(path: str) -> str | None:
     if path.startswith(ModPathPrefix.MOD_DIR):
         rest = path.removeprefix(ModPathPrefix.MOD_DIR)
     elif "/mods/" in path.lower():
-        rest = path[path.lower().index("/mods/") + len("/mods/"):]
+        rest = path[path.lower().index("/mods/") + len("/mods/") :]
     else:
         return None
     folder, _, inner = rest.partition("/")

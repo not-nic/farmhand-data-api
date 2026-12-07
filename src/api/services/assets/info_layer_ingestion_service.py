@@ -102,7 +102,7 @@ class InfoLayerIngestionService:
             "[InfoLayer-Ingestion]: %d/%d info layer(s) converted. map_ids=%s",
             len(ingested),
             len(attempted),
-            ingested
+            ingested,
         )
 
     def _update_ingestion_result(self, map_obj: Map, errors: list[str]) -> None:

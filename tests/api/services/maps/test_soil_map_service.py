@@ -39,7 +39,9 @@ class TestSoilMapService:
 
     def test_base_game_soil_map_uses_resources_copy(self, db, service, map_obj, farmland, mock_s3):
         client, _ = mock_s3
-        client.put_object(Bucket=settings.AWS_S3_RESOURCES_BUCKET_NAME, Key=BASE_SOIL_MAP_KEY, Body=b"png")
+        client.put_object(
+            Bucket=settings.AWS_S3_RESOURCES_BUCKET_NAME, Key=BASE_SOIL_MAP_KEY, Body=b"png"
+        )
 
         service.register(map_obj, BASE_SOIL_MAP)
 
@@ -59,10 +61,13 @@ class TestSoilMapService:
         layer = InfoLayerRepository(db).get_by_map_and_key(map_obj.id, SOIL_MAP_LAYER_KEY)
         assert layer.asset_uri == f"s3://{settings.AWS_S3_RESOURCES_BUCKET_NAME}/{key}"
 
-    @pytest.mark.parametrize("soil_map_path", [
-        "$data/maps/mapEU/data/infoLayer_soilMaps.grle",
-        "$data/maps/mapUnknown/data/infoLayer_soilMap.grle",
-    ])
+    @pytest.mark.parametrize(
+        "soil_map_path",
+        [
+            "$data/maps/mapEU/data/infoLayer_soilMaps.grle",
+            "$data/maps/mapUnknown/data/infoLayer_soilMap.grle",
+        ],
+    )
     def test_missing_base_game_soil_map_is_skipped(
         self, db, service, map_obj, farmland, soil_map_path
     ):

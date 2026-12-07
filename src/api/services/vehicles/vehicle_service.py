@@ -101,7 +101,9 @@ class VehicleService:
             )
         return sorted(categories, key=lambda category: category.label)
 
-    def filter_vehicles(self, category: str | None = None, brand: str | None = None) -> list[Vehicle]:
+    def filter_vehicles(
+        self, category: str | None = None, brand: str | None = None
+    ) -> list[Vehicle]:
         """
         Get vehicles, optionally filtered by category and/or brand.
         :param category: Category slug, label, or raw key, e.g. "medium_tractors",
@@ -173,7 +175,9 @@ class VehicleService:
                 manifest = json.loads(zf.read("manifest.json"))
                 version = manifest.get("format_version")
                 if version != self.BUNDLE_FORMAT_VERSION:
-                    raise VehicleBundleError(f"Unsupported vehicle bundle format_version {version}.")
+                    raise VehicleBundleError(
+                        f"Unsupported vehicle bundle format_version {version}."
+                    )
                 game_version = manifest.get("game_version")
 
             store_items = self._read_root_file(zf, "storeItems")
@@ -294,7 +298,9 @@ class VehicleService:
         asset_key = f"{archive_stem}.png"
         asset_uri = self.assets_bucket.build_uri(asset_key)
         existing = self.asset_repository.get_by_vehicle(vehicle.id)
-        up_to_date = existing is not None and existing.asset_uri == asset_uri and existing.is_ingested
+        up_to_date = (
+            existing is not None and existing.asset_uri == asset_uri and existing.is_ingested
+        )
 
         if not up_to_date and is_png:
             # Already a .png (e.g. DLC images from the website), no conversion needed.
@@ -344,8 +350,9 @@ class VehicleService:
             fallback = by_index.get(motor.index)
             if fallback:
                 motor = motor.model_copy(
-                    update={k: v for k, v in fallback.model_dump().items()
-                            if getattr(motor, k) is None}
+                    update={
+                        k: v for k, v in fallback.model_dump().items() if getattr(motor, k) is None
+                    }
                 )
             merged.append(motor)
         return merged

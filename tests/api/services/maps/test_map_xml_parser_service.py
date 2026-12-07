@@ -2,6 +2,7 @@
 Python module containing tests for the Map XML Parser Service's selective
 handler support used by a handler-scoped reingest.
 """
+
 from botocore.exceptions import ClientError
 
 from src.api.constants import IngestionStatus, XmlHandler
@@ -64,7 +65,9 @@ class TestMapXmlParserServiceHandlerSelection:
         for handler in xml_parser_service.handlers:
             mock = mocker.patch.object(handler, "process")
             if handler.key == XmlHandler.VEHICLES:
-                mock.side_effect = ClientError({"Error": {"Code": "500", "Message": "boom"}}, "GetObject")
+                mock.side_effect = ClientError(
+                    {"Error": {"Code": "500", "Message": "boom"}}, "GetObject"
+                )
 
         xml_parser_service.parse_map(map_obj, handlers={XmlHandler.VEHICLES})
 

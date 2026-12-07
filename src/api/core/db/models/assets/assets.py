@@ -61,9 +61,7 @@ class Asset(SqlAlchemyBase):
     vehicle: Mapped[Vehicle | None] = relationship("Vehicle", back_populates="assets")
 
     __table_args__ = (
-        CheckConstraint(
-            "(map_id IS NULL) <> (vehicle_id IS NULL)", name="ck_assets_single_owner"
-        ),
+        CheckConstraint("(map_id IS NULL) <> (vehicle_id IS NULL)", name="ck_assets_single_owner"),
         UniqueConstraint("map_id", "asset_type", name="uq_assets_map_asset_type"),
         UniqueConstraint("vehicle_id", name="uq_assets_vehicle_id"),
     )

@@ -8,7 +8,7 @@ from src.api.constants import BaseGamePathPrefix, MapCropOrigin, XmlHandler
 from src.api.core.db.models import Crop, Map, MapCrop
 from src.api.core.logger import logger
 from src.api.core.repositories import CropRepository, MapCropRepository
-from src.api.core.schema.crops import PRECISION_FARMING_FIELDS, FoliageCropModel, crop_values
+from src.api.core.schema.crops import FoliageCropModel
 from src.api.core.schema.crops.precision_farming import PrecisionFarmingCropModel
 from src.api.handlers.xml.base_xml_handler import BaseXmlHandler
 from src.api.parsers.xml.crops.fill_types_parser import FillTypesXmlParser
@@ -102,6 +102,15 @@ class CropsXmlHandler(BaseXmlHandler[list[MapCrop]]):
             seen_fruit_types.add(entry.fruit_type)
             self._apply_overrides(entry, prices, requirements, catalogue_crop)
             resolved.append(entry)
+
+        # The game adds its non-default crops (e.g. DLC onions) to every map.
+        for crop in catalogue:
+            if not crop.default_crop and crop.fruit_type.upper() not in seen_fruit_types:
+                entry = self._from_catalogue(
+                    crop, f"{BaseGamePathPrefix.DATA_DIR}{crop.config_path}"
+                )
+                self._apply_overrides(entry, prices, requirements, crop)
+                resolved.append(entry)
         return resolved
 
     def _fetch(self, map_obj: Map, uri: str, basename: str) -> bytes | None:
@@ -218,7 +227,7 @@ class CropsXmlHandler(BaseXmlHandler[list[MapCrop]]):
             fruit_type=crop.fruit_type,
             name=crop.name,
             config_path=config_path,
-            **crop_values(crop),
+            **FoliageCropModel.model_validate(crop).crop_values(),
         )
 
     @staticmethod
@@ -238,7 +247,7 @@ class CropsXmlHandler(BaseXmlHandler[list[MapCrop]]):
             fruit_type=parsed.fruit_type,
             name=name,
             config_path=config_path,
-            **crop_values(parsed),
+            **parsed.crop_values(),
         )
 
     @staticmethod
@@ -261,9 +270,11 @@ class CropsXmlHandler(BaseXmlHandler[list[MapCrop]]):
             entry.fruit_type, catalogue_crop.price_per_liter if catalogue_crop else None
         )
 
-        source = requirements.get(entry.fruit_type) or catalogue_crop
+        source = requirements.get(entry.fruit_type) or (
+            PrecisionFarmingCropModel.model_validate(catalogue_crop) if catalogue_crop else None
+        )
         if source is not None:
-            for field, value in crop_values(source, PRECISION_FARMING_FIELDS).items():
+            for field, value in source.model_dump(mode="json").items():
                 setattr(entry, field, value)
 
     def _store(self, map_obj: Map, parsed: list[MapCrop], **kwargs) -> None:

@@ -3,6 +3,7 @@ Python module containing an asset ingestion service, to ingest non-converted .dd
 assets into a web-friendly format and make them publicly accessible to the asset
 bucket via pre-signed URLs.
 """
+
 from collections.abc import Callable
 from functools import partial
 
@@ -52,7 +53,8 @@ class AssetIngestionService:
             if not map_obj or not map_obj.data_uri:
                 logger.warning(
                     "[Asset-Ingestion]: Skipping map_id=%d filename='%s' — no data_uri.",
-                    asset.map_id, asset.filename,
+                    asset.map_id,
+                    asset.filename,
                 )
                 continue
 
@@ -67,7 +69,9 @@ class AssetIngestionService:
 
         logger.info(
             "[Asset-Ingestion]: %d/%d asset(s) ingested. map_ids=%s",
-            len(ingested), len(pending), ingested,
+            len(ingested),
+            len(pending),
+            ingested,
         )
 
     def process_vehicle_assets(self) -> None:
@@ -115,13 +119,17 @@ class AssetIngestionService:
         except ClientError as exc:
             logger.error(
                 "[Asset-Ingestion]: Failed to fetch %s filename='%s' from S3: %s",
-                owner, asset.filename, exc,
+                owner,
+                asset.filename,
+                exc,
             )
             return False
         except WandException as exc:
             logger.error(
                 "[Asset-Ingestion]: Failed to convert %s filename='%s': %s",
-                owner, asset.filename, exc,
+                owner,
+                asset.filename,
+                exc,
             )
             return False
 

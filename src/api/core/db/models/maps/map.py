@@ -50,14 +50,11 @@ class Map(SqlAlchemyBase):
         Enum(IngestionStatus, native_enum=False, length=20),
         default=IngestionStatus.PENDING,
         nullable=False,
-        index=True
+        index=True,
     )
     ingestion_error: Mapped[str | None] = mapped_column(Text, nullable=True)
     ingestion_updated_at: Mapped[datetime] = mapped_column(
-        DateTime,
-        default=datetime.now,
-        onupdate=datetime.now,
-        nullable=False
+        DateTime, default=datetime.now, onupdate=datetime.now, nullable=False
     )
 
     mod_description: Mapped[ModDescription | None] = relationship(

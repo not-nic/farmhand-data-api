@@ -2,6 +2,7 @@
 Python module containing the map scraping service for communicating with the
 ModHub.
 """
+
 import asyncio
 from dataclasses import dataclass, field
 
@@ -23,6 +24,7 @@ class NewMapCandidate:
     Dataclass containing the ModHub preview and any details
     that have already been fetched from the ModHub.
     """
+
     preview: ModPreviewModel
     prefetched_detail: ModDetailModel | None = field(default=None)
 
@@ -31,14 +33,15 @@ class MapScrapingService:
     """
     Python class to scrape the ModHub for new and old maps.
     """
+
     INVALID_CATEGORIES: tuple[str] = ("Prefab", "Gameplay")
     MAX_CONCURRENCY: int = 10
 
     def __init__(
-            self,
-            db: Session,
-            mod_hub_service: ModHubService | None = None,
-            map_service: MapService | None = None
+        self,
+        db: Session,
+        mod_hub_service: ModHubService | None = None,
+        map_service: MapService | None = None,
     ):
         self.mod_hub_service = mod_hub_service or ModHubService()
         self.map_service = map_service or MapService(db)
@@ -83,9 +86,7 @@ class MapScrapingService:
         return new_maps
 
     async def scrape_map_details(
-            self,
-            map_id: int,
-            prefetched_detail: ModDetailModel | None = None
+        self, map_id: int, prefetched_detail: ModDetailModel | None = None
     ) -> Map | None:
         """
         Scrape a map
@@ -113,9 +114,7 @@ class MapScrapingService:
             new_map = MapModel(**mod_detail.model_dump(by_alias=False))
             return self.map_service.create_map(new_map)
         else:
-            if is_newer_version(
-                current_version=mod_map.version, new_version=mod_detail.version
-            ):
+            if is_newer_version(current_version=mod_map.version, new_version=mod_detail.version):
                 logger.info(
                     f"Updating Map {mod_detail.name} ({mod_detail.id}) "
                     f"from version {mod_map.version} to {mod_detail.version}"
@@ -161,10 +160,7 @@ class MapScrapingService:
         return map_previews
 
     async def _scrape_mods(
-            self,
-            semaphore: asyncio.Semaphore,
-            map_filter: str,
-            page: str
+        self, semaphore: asyncio.Semaphore, map_filter: str, page: str
     ) -> list[ModPreviewModel]:
         """
         Scrape mods for a given filter and page, respecting the concurrency semaphore.
@@ -177,9 +173,7 @@ class MapScrapingService:
             return await self.mod_hub_service.scrape_mods(category=map_filter, page=page)
 
     async def _check_for_updated_map(
-            self,
-            mod_preview: ModPreviewModel,
-            map_obj: Map
+        self, mod_preview: ModPreviewModel, map_obj: Map
     ) -> NewMapCandidate | None:
         """
         Check if an existing map has a newer version on ModHub.
@@ -206,10 +200,7 @@ class MapScrapingService:
         )
         return None
 
-    async def _validate_untracked_map(
-            self,
-            mod_preview: ModPreviewModel
-    ) -> NewMapCandidate | None:
+    async def _validate_untracked_map(self, mod_preview: ModPreviewModel) -> NewMapCandidate | None:
         """
         Validate a map that is missing from the database but not labelled as new or updated.
         Scrapes the full mod detail to confirm it is a valid map category.
@@ -228,4 +219,3 @@ class MapScrapingService:
             return None
 
         return NewMapCandidate(preview=mod_preview, prefetched_detail=mod_detail)
-
