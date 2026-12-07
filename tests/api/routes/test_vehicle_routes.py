@@ -37,7 +37,10 @@ class TestGetVehicleCategories:
         )
         assert body == expected
         assert {
-            "slug": "medium_tractors", "label": "Medium Tractors", "count": 0, "image": None
+            "slug": "medium_tractors",
+            "label": "Medium Tractors",
+            "count": 0,
+            "image": None,
         } in body
 
     def test_counts_vehicles_and_previews_the_most_expensive_with_an_icon(
@@ -47,6 +50,7 @@ class TestGetVehicleCategories:
         The preview is the icon of the category's most expensive vehicle that has an
         ingested icon. Pricier vehicles without one are skipped, and every vehicle counts.
         """
+
         def vehicle(name: str, price: int | None, icon: str | None, *, ingested: bool = True):
             row = Vehicle(
                 config_path=f"vehicles/{name}.xml", name=name, category="TRACTORSM", price=price
@@ -54,10 +58,15 @@ class TestGetVehicleCategories:
             db.add(row)
             db.flush()
             if icon:
-                db.add(Asset(
-                    vehicle_id=row.id, asset_type=AssetType.ICON, filename=f"{name}.dds",
-                    asset_uri=icon, is_ingested=ingested,
-                ))
+                db.add(
+                    Asset(
+                        vehicle_id=row.id,
+                        asset_type=AssetType.ICON,
+                        filename=f"{name}.dds",
+                        asset_uri=icon,
+                        is_ingested=ingested,
+                    )
+                )
 
         vehicle("cheap", 50_000, "s3://assets/cheap.png")
         vehicle("pricey", 150_000, "s3://assets/pricey.png")
@@ -83,13 +92,17 @@ class TestGetVehicleCategories:
         category = next(iter(VehicleCategory))
         db.add(
             Vehicle(
-                config_path="vehicles/a.xml", name="a", category=category.name,
+                config_path="vehicles/a.xml",
+                name="a",
+                category=category.name,
                 category_label=category.value,
             )
         )
         db.add(
             Vehicle(
-                config_path="vehicles/b.xml", name="b", category="OTHERCATEGORY",
+                config_path="vehicles/b.xml",
+                name="b",
+                category="OTHERCATEGORY",
                 category_label="Other Category",
             )
         )

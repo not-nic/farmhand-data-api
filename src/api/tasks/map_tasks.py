@@ -19,10 +19,7 @@ def get_new_maps() -> None:
     download poller to pick up.
     """
     with db_session() as db:
-        logger.info(
-            "[MAP TASKS]: Starting background task to retrieve "
-            "new maps from the ModHub."
-        )
+        logger.info("[MAP TASKS]: Starting background task to retrieve new maps from the ModHub.")
         asyncio.run(MapIngestionService(db=db).get_new_maps())
 
 

@@ -17,3 +17,7 @@ class MapBuilderError(Exception):
 
 class VehicleBundleError(ValueError):
     """Raised when a vehicle bundle is missing or not in a supported format."""
+
+
+class CropBundleError(ValueError):
+    """Raised when a crop bundle is missing or not in a supported format."""

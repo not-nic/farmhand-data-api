@@ -87,6 +87,20 @@ class BaseXmlHandler[T: BaseModel](ABC):
             )
             raise
 
+    def _get_optional(self, uri: str) -> bytes | None:
+        """
+        Get raw XML bytes from an S3 URI, treating a missing object as absent.
+        :param uri: Full S3 URI of the XML file.
+        :return: Raw bytes of the XML file, or None if it doesn't exist.
+        :raises ClientError: If the S3 fetch fails for any other reason.
+        """
+        try:
+            return self._get(uri)
+        except ClientError as exc:
+            if exc.response.get("Error", {}).get("Code") not in ("NoSuchKey", "404"):
+                raise
+            return None
+
     def _register_asset(self, map_obj: Map, filename: str, asset_type: AssetType) -> None:
         """
         Register an asset that needs to be created against a given map.

@@ -38,7 +38,9 @@ class Farmland(SqlAlchemyBase):
 
     id: Mapped[UUID] = mapped_column(UUID, primary_key=True, default=uuid7)
     map_id: Mapped[int] = mapped_column(Integer, ForeignKey("maps.id"), nullable=False, index=True)
-    info_layer_id: Mapped[UUID] = mapped_column(UUID, ForeignKey("map_info_layers.id"), nullable=False)
+    info_layer_id: Mapped[UUID] = mapped_column(
+        UUID, ForeignKey("map_info_layers.id"), nullable=False
+    )
 
     number: Mapped[int] = mapped_column(Integer, nullable=False)
     price_per_ha: Mapped[float | None] = mapped_column(Numeric(10, 2), nullable=True)

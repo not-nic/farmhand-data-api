@@ -1,6 +1,7 @@
 """
 Python module containing unit tests for the Map Extraction Service.
 """
+
 from zipfile import BadZipFile
 
 import pytest
@@ -18,12 +19,12 @@ class TestMapExtractionService:
     """
 
     async def test_map_service_extracts_files_from_mod_zip_file(
-            self,
-            db,
-            mod_detail,
-            mock_mod_hub_service,
-            mock_s3,
-            mock_file_parser_service,
+        self,
+        db,
+        mod_detail,
+        mock_mod_hub_service,
+        mock_s3,
+        mock_file_parser_service,
     ):
         """
         Test that the map extraction service downloads a zip from S3, delegates
@@ -58,13 +59,13 @@ class TestMapExtractionService:
         }
 
         assert uploaded_files == expected_files
-        assert map_service.get_map_by_id(map_obj.id).data_uri == f"s3://{bucket}/{map_obj.id}/{map_name}"
+        assert (
+            map_service.get_map_by_id(map_obj.id).data_uri
+            == f"s3://{bucket}/{map_obj.id}/{map_name}"
+        )
 
     async def test_map_service_raises_map_processing_error(
-            self,
-            db,
-            mock_s3,
-            mock_file_parser_service
+        self, db, mock_s3, mock_file_parser_service
     ):
         """
         Test that the map service captures a BadZipFile error
@@ -82,7 +83,10 @@ class TestMapExtractionService:
 
         map_extraction_service = MapExtractionService(db=db)
 
-        with pytest.raises(MapProcessingError, match=f"Failed to process map '{map_obj.id}': File is not a zip file"):
+        with pytest.raises(
+            MapProcessingError,
+            match=f"Failed to process map '{map_obj.id}': File is not a zip file",
+        ):
             map_extraction_service.extract_map_files(map_obj)
 
     async def test_map_service_excepts_file_not_found(self, db, mock_s3, mock_file_parser_service):
@@ -102,5 +106,8 @@ class TestMapExtractionService:
         map_extraction_service = MapExtractionService(db=db)
         map_obj = Map(id=999999, name="No File Map", zip_filename="no_file.zip")
 
-        with pytest.raises(MapProcessingError, match=f"Failed to process map '{map_obj.id}': File is not a zip file"):
+        with pytest.raises(
+            MapProcessingError,
+            match=f"Failed to process map '{map_obj.id}': File is not a zip file",
+        ):
             map_extraction_service.extract_map_files(map_obj)

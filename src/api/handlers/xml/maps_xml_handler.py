@@ -25,10 +25,10 @@ class MapsXmlHandler(BaseXmlHandler[MapsXmlModel]):
     key = XmlHandler.MAPS
 
     def __init__(
-            self,
-            db: Session,
-            aws_service: AwsService,
-            assets_service: AssetsService,
+        self,
+        db: Session,
+        aws_service: AwsService,
+        assets_service: AssetsService,
     ) -> None:
         super().__init__(db, aws_service, assets_service)
         self.map_information_repository = MapInformationRepository(db)

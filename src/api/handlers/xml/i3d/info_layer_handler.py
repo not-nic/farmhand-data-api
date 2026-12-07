@@ -49,8 +49,7 @@ class InfoLayerHandler(BaseXmlHandler[I3dModel]):
 
         if not map_obj.information or not map_obj.information.map_i3d_filename:
             logger.warning(
-                "[%s]: Skipped '%s' (%d) — no map_i3d_filename, "
-                "MapsXmlHandler must run first.",
+                "[%s]: Skipped '%s' (%d) — no map_i3d_filename, MapsXmlHandler must run first.",
                 self.name,
                 map_obj.name,
                 map_obj.id,

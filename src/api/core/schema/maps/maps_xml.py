@@ -106,14 +106,11 @@ class SeedRateModel(BaseModel):
         usages = Validators.to_list(data.get("usages"), float)
 
         if len(rates) != 3 or len(usages) != 3:
-            raise ValueError(
-                f"Expected three seed rate tiers, got rates={rates}, usages={usages}"
-            )
+            raise ValueError(f"Expected three seed rate tiers, got rates={rates}, usages={usages}")
 
         tiers = ("low", "medium", "high")
         return {
-            tier: {"rate": rates[item], "usage": usages[item]}
-            for item, tier in enumerate(tiers)
+            tier: {"rate": rates[item], "usage": usages[item]} for item, tier in enumerate(tiers)
         }
 
 
@@ -194,6 +191,8 @@ class MapsXmlModel(BaseModel):
     farmlands_filename: Filename = None
     fields_filename: Filename = None
     fill_types_filename: Filename = None
+    fill_types_path: str | None = None
+    fruit_types_path: str | None = None
     soil_map_path: str | None = None
 
     animals: AnimalsModel | None = None

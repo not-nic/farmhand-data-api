@@ -68,7 +68,10 @@ def test_capacity_is_the_first_configurations_cargo(vehicle):
     vehicle.fill_unit_configurations = [
         VehicleFillUnitConfiguration(
             index=2,
-            fill_units=[fill_unit(22500, categories=["BULK"]), fill_unit(150, fill_types=["DIESEL"])],
+            fill_units=[
+                fill_unit(22500, categories=["BULK"]),
+                fill_unit(150, fill_types=["DIESEL"]),
+            ],
         ),
         VehicleFillUnitConfiguration(index=3, fill_units=[fill_unit(34000, categories=["BULK"])]),
     ]
@@ -80,7 +83,10 @@ def test_capacity_sums_several_cargo_units(vehicle):
     vehicle.fill_unit_configurations = [
         VehicleFillUnitConfiguration(
             index=1,
-            fill_units=[fill_unit(3000, fill_types=["SEEDS"]), fill_unit(2000, fill_types=["FERTILIZER"])],
+            fill_units=[
+                fill_unit(3000, fill_types=["SEEDS"]),
+                fill_unit(2000, fill_types=["FERTILIZER"]),
+            ],
         ),
     ]
 

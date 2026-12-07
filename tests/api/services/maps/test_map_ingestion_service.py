@@ -1,6 +1,7 @@
 """
 Python module containing tests for the map ingestion service.
 """
+
 import pytest
 
 from src.api.constants import IngestionStatus, ModHubLabels, XmlHandler
@@ -19,13 +20,13 @@ class TestMapIngestionService:
     """
 
     async def test_get_new_maps(
-            self,
-            mocker,
-            db,
-            mod_detail,
-            mock_mod_hub_service,
-            mock_s3,
-            mock_file_parser_service,
+        self,
+        mocker,
+        db,
+        mod_detail,
+        mock_mod_hub_service,
+        mock_s3,
+        mock_file_parser_service,
     ):
         """
         Test that the map service gets new maps, uploads them to S3, extracts files,
@@ -44,18 +45,30 @@ class TestMapIngestionService:
             NewMapCandidate(
                 preview=ModPreviewModel(id=123456, name="Custom Map 1", label=ModHubLabels.NEW),
                 prefetched_detail=mod_detail.model_copy(
-                    update={"id": 123456, "name": "Custom Map 1", "category": "map_europe", "version": "1.0.0.0"}
+                    update={
+                        "id": 123456,
+                        "name": "Custom Map 1",
+                        "category": "map_europe",
+                        "version": "1.0.0.0",
+                    }
                 ),
             ),
             NewMapCandidate(
                 preview=ModPreviewModel(id=456789, name="Custom Map 2", label=ModHubLabels.NEW),
                 prefetched_detail=mod_detail.model_copy(
-                    update={"id": 456789, "name": "Custom Map 2", "category": "map_europe", "version": "1.0.0.0"}
+                    update={
+                        "id": 456789,
+                        "name": "Custom Map 2",
+                        "category": "map_europe",
+                        "version": "1.0.0.0",
+                    }
                 ),
             ),
         ]
         mocker.patch.object(
-            map_ingestion_service.scraper_service, "check_for_new_maps", new=mocker.AsyncMock(return_value=candidates)
+            map_ingestion_service.scraper_service,
+            "check_for_new_maps",
+            new=mocker.AsyncMock(return_value=candidates),
         )
 
         await map_ingestion_service.get_new_maps()
@@ -157,7 +170,9 @@ class TestResetDownstreamIngestion:
         map_ingestion_service = MapIngestionService(db)
         map_obj, info_layer, farmland = self._make_map_with_downstream_state(db, make_map)
 
-        map_ingestion_service._reset_downstream_ingestion(map_obj, handlers={XmlHandler.INFO_LAYERS})
+        map_ingestion_service._reset_downstream_ingestion(
+            map_obj, handlers={XmlHandler.INFO_LAYERS}
+        )
 
         refreshed_info_layer = InfoLayerRepository(db).get_by_id(info_layer.id)
         refreshed_farmland = FarmlandRepository(db).get_by_id(farmland.id)
@@ -238,7 +253,7 @@ class TestReingestAllMapsWithHandlers:
     """
 
     def test_reingest_all_maps_with_handlers_runs_parse_map_per_map_with_data_uri(
-            self, db, make_map, mocker
+        self, db, make_map, mocker
     ):
         """
         Only maps with a data_uri are reprocessed, each via parse_map with
@@ -265,7 +280,7 @@ class TestReingestAllMapsWithHandlers:
         assert refreshed_without_data.ingestion_status == IngestionStatus.EXTRACTED
 
     def test_reingest_all_maps_with_handlers_continues_past_a_failing_map(
-            self, db, make_map, mocker
+        self, db, make_map, mocker
     ):
         """
         One map raising while being reprocessed must not stop the rest

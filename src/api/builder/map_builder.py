@@ -82,7 +82,11 @@ class MapBuilder:
         :param map_obj: (Map) The map to fetch map.i3d for.
         :return: (I3dModel) Parsed I3dModel or None if it couldn't be retrieved.
         """
-        if not map_obj.data_uri or not map_obj.information or not map_obj.information.map_i3d_filename:
+        if (
+            not map_obj.data_uri
+            or not map_obj.information
+            or not map_obj.information.map_i3d_filename
+        ):
             return None
 
         filename = map_obj.information.map_i3d_filename

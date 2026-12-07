@@ -33,13 +33,15 @@ def make_bundle(files: dict[str, bytes | str]) -> bytes:
 
 @pytest.fixture
 def bundle() -> bytes:
-    return make_bundle({
-        "manifest.json": json.dumps({"format_version": 1, "game_version": "1.4.1"}),
-        "storeItems_en.xml": STORE_ITEMS,
-        "storeConfigurations_en.xml": STORE_CONFIGURATIONS,
-        "l10n_en.xml": L10N,
-        "vehicles/fendt/vario700/vario700.xml": "<vehicle/>",
-    })
+    return make_bundle(
+        {
+            "manifest.json": json.dumps({"format_version": 1, "game_version": "1.4.1"}),
+            "storeItems_en.xml": STORE_ITEMS,
+            "storeConfigurations_en.xml": STORE_CONFIGURATIONS,
+            "l10n_en.xml": L10N,
+            "vehicles/fendt/vario700/vario700.xml": "<vehicle/>",
+        }
+    )
 
 
 @pytest.fixture
@@ -92,10 +94,12 @@ class TestVehicleBundle:
             service.ingest_bundle(make_bundle({"vehicles/storeItems_en.xml": STORE_ITEMS}))
 
     def test_unsupported_format_version_is_rejected(self, service):
-        bundle = make_bundle({
-            "manifest.json": json.dumps({"format_version": 2}),
-            "storeItems_en.xml": STORE_ITEMS,
-        })
+        bundle = make_bundle(
+            {
+                "manifest.json": json.dumps({"format_version": 2}),
+                "storeItems_en.xml": STORE_ITEMS,
+            }
+        )
 
         with pytest.raises(VehicleBundleError, match="format_version 2"):
             service.ingest_bundle(bundle)
@@ -148,11 +152,13 @@ class TestVehicleBundle:
             Bucket=settings.AWS_S3_ASSETS_BUCKET_NAME,
             CreateBucketConfiguration={"LocationConstraint": "eu-west-2"},
         )
-        bundle = make_bundle({
-            "storeItems_en.xml": self.DLC_STORE_ITEMS,
-            "vehicles/lizard/boat/boat.xml": self.DLC_VEHICLE_XML,
-            "vehicles/lizard/boat/store_boat.png": b"\x89PNG\r\n\x1a\nimg",
-        })
+        bundle = make_bundle(
+            {
+                "storeItems_en.xml": self.DLC_STORE_ITEMS,
+                "vehicles/lizard/boat/boat.xml": self.DLC_VEHICLE_XML,
+                "vehicles/lizard/boat/store_boat.png": b"\x89PNG\r\n\x1a\nimg",
+            }
+        )
 
         VehicleService(db).ingest_bundle(bundle)
 

@@ -119,6 +119,5 @@ class ModDescHandler(BaseXmlHandler):
         :param parsed: The parsed ModDescModel.
         """
         map_obj.dependencies = [
-            self.dependency_repository.upsert(dep)
-            for dep in parsed.dependencies
+            self.dependency_repository.upsert(dep) for dep in parsed.dependencies
         ]

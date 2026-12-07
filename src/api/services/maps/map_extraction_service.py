@@ -28,11 +28,11 @@ class MapExtractionService:
     """
 
     def __init__(
-            self,
-            db: Session,
-            map_service: MapService | None = None,
-            aws_service: AwsService | None = None,
-            file_parser_service: FileParserService | None = None,
+        self,
+        db: Session,
+        map_service: MapService | None = None,
+        aws_service: AwsService | None = None,
+        file_parser_service: FileParserService | None = None,
     ):
         self.map_service = map_service or MapService(db)
         self.aws_service = aws_service or AwsService()
@@ -53,7 +53,9 @@ class MapExtractionService:
         output_directory = object_key.rsplit(".", 1)[0]
 
         with NamedTemporaryFile(suffix=".zip") as temp_zip:
-            logger.debug("[Map-Extraction]: '%s' (%d) — downloading archive.", map_obj.name, map_obj.id)
+            logger.debug(
+                "[Map-Extraction]: '%s' (%d) — downloading archive.", map_obj.name, map_obj.id
+            )
             self.aws_service.download_object(key=object_key, download_location=temp_zip.name)
 
             try:
@@ -62,11 +64,11 @@ class MapExtractionService:
             except (FileNotFoundError, BadZipFile, PermissionError) as exc:
                 logger.error(
                     "[Map-Extraction]: Failed to extract '%s' (%d): %s",
-                    map_obj.name, map_obj.id, exc,
+                    map_obj.name,
+                    map_obj.id,
+                    exc,
                 )
-                raise MapProcessingError(
-                    f"Failed to process map '{map_obj.id}': {exc}"
-                ) from exc
+                raise MapProcessingError(f"Failed to process map '{map_obj.id}': {exc}") from exc
 
             try:
                 logger.info(

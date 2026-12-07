@@ -2,6 +2,7 @@
 Python module containing a MapBuilderService used to generate map information
 from infoLayer, and i3d data to build up a farming simulator 'map'.
 """
+
 from datetime import datetime
 
 from sqlalchemy.orm import Session
@@ -84,4 +85,3 @@ class MapBuilderService:
             map_obj.id,
             len(errors),
         )
-

@@ -42,11 +42,7 @@ class L10n:
         :return: E.g. "Medium Tractors".
         """
         category = VehicleCategory.from_key(key)
-        return (
-            (category and category.value)
-            or self.text(f"category_{key}")
-            or label_from_key(key)
-        )
+        return (category and category.value) or self.text(f"category_{key}") or label_from_key(key)
 
     @staticmethod
     def fill_type_category(key: str) -> str:

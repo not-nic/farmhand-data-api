@@ -7,9 +7,10 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, field_validator
 
-from src.api.constants import FarmhandMapFilters
-from src.api.core.db.models import Map, MapVehicle
+from src.api.constants import FarmhandMapFilters, SeedRateLevel
+from src.api.core.db.models import Map, MapCrop, MapVehicle
 from src.api.core.schema.assets import AssetResponse
+from src.api.core.schema.crops.precision_farming import SeedRateModel
 from src.api.core.schema.maps.farmlands import FarmlandResponse
 from src.api.core.schema.mods.mod_desc import (
     ChangeLogResponse,
@@ -96,6 +97,38 @@ class MapVehicleResponse(BaseModel):
         )
 
 
+class MapCropResponse(BaseModel):
+    """
+    Pydantic model for a crop as resolved for a specific map.
+    """
+
+    fruit_type: str
+    name: str
+    color: str | None = None
+    yield_liters_per_sqm: float
+    seed_liters_per_sqm: float
+    price_per_liter: float | None = None
+    needs_rolling: bool
+    root_crop: bool
+    planted_in: list[str]
+    harvested_in: list[str]
+    nitrogen_targets: dict[str, float] | None = None
+    yield_potential: dict[str, float] | None = None
+    nitrogen_per_kg_ha: float | None = None
+    seed_rates: dict[SeedRateLevel, SeedRateModel] | None = None
+
+    model_config = ConfigDict(from_attributes=True)
+
+    @classmethod
+    def from_map_crop(cls, map_crop: MapCrop) -> MapCropResponse:
+        """
+        Create a pydantic model from a MapCrop database object.
+        :param map_crop: A given MapCrop database object.
+        :return: The resolved crop summary.
+        """
+        return cls.model_validate(map_crop)
+
+
 class MapResponse(BaseModel):
     """
     Pydantic model for the map response object.
@@ -114,6 +147,7 @@ class MapResponse(BaseModel):
     changelogs: list[ChangeLogResponse] = []
     farmlands: list[FarmlandResponse] = []
     vehicles: list[MapVehicleResponse] = []
+    crops: list[MapCropResponse] = []
     width: int | None = None
     height: int | None = None
 
@@ -146,6 +180,7 @@ class MapResponse(BaseModel):
         vehicles: list[MapVehicleResponse] = [
             MapVehicleResponse.from_map_vehicle(v) for v in map_obj.vehicles
         ]
+        crops: list[MapCropResponse] = [MapCropResponse.from_map_crop(c) for c in map_obj.crops]
 
         return cls(
             id=map_obj.id,
@@ -161,6 +196,7 @@ class MapResponse(BaseModel):
             changelogs=changelogs,
             farmlands=farmlands,
             vehicles=vehicles,
+            crops=crops,
             width=width,
             height=height,
         )

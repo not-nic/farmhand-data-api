@@ -84,7 +84,7 @@ class Scheduler:
                 args=job.args,
                 kwargs=job.kwargs,
                 replace_existing=job.replace_existing,
-                executor=job.executor
+                executor=job.executor,
             )
 
         groups = sorted({job.group for job in enabled})

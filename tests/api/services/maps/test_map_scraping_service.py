@@ -80,10 +80,10 @@ class TestMapScrapingService:
         assert expected_map.version == mod_detail.version
 
     async def test_scrape_map_details_with_newer_version(
-            self,
-            db,
-            mod_detail,
-            mock_mod_hub_service,
+        self,
+        db,
+        mod_detail,
+        mock_mod_hub_service,
     ):
         """
         Test that when an already saved map has a new version, it's re-scraped
@@ -134,10 +134,10 @@ class TestMapScrapingService:
         assert len(new_maps) == 0
 
     async def test_check_new_maps_appends_new_or_updated_maps(
-            self,
-            db,
-            mock_mod_hub_service,
-            mocker,
+        self,
+        db,
+        mock_mod_hub_service,
+        mocker,
     ):
         """
         Test that when checking new maps new, updated and untagged maps
@@ -180,13 +180,13 @@ class TestMapScrapingService:
 
     @pytest.mark.parametrize("version, expected_new_maps", [("1.0.0.0", 0), ("1.1.0.0", 1)])
     async def test_check_new_maps_gets_details_if_already_exists(
-            self,
-            db,
-            mod_detail,
-            mock_mod_hub_service,
-            mocker,
-            version,
-            expected_new_maps,
+        self,
+        db,
+        mod_detail,
+        mock_mod_hub_service,
+        mocker,
+        version,
+        expected_new_maps,
     ):
         """
         Test that when checking for new maps, if the map already

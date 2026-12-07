@@ -51,17 +51,14 @@ class FarmlandsXmlHandler(BaseXmlHandler[FarmlandsXmlModel]):
 
         if not map_obj.information or not map_obj.information.farmlands_filename:
             logger.warning(
-                "[%s]: Skipped '%s' (%d) — no farmlands_filename, "
-                "MapsXmlHandler must run first.",
+                "[%s]: Skipped '%s' (%d) — no farmlands_filename, MapsXmlHandler must run first.",
                 self.name,
                 map_obj.name,
                 map_obj.id,
             )
             return
 
-        info_layer = self.info_layer_repository.get_by_map_and_key(
-            map_obj.id, _FARMLANDS_LAYER_KEY
-        )
+        info_layer = self.info_layer_repository.get_by_map_and_key(map_obj.id, _FARMLANDS_LAYER_KEY)
 
         if not info_layer:
             logger.warning(

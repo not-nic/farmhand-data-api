@@ -83,9 +83,7 @@ class ModDescXmlParser(BaseXmlParser[ModDescModel]):
             if child is not None and child.text:
                 return child.text.strip()
 
-        logger.warning(
-            "[ModDesc Parser]: No English '%s' found in modDesc.xml.", tag
-        )
+        logger.warning("[ModDesc Parser]: No English '%s' found in modDesc.xml.", tag)
         return None
 
     def _get_map_config(self, root: Element) -> MapConfigModel | None:
@@ -121,8 +119,4 @@ class ModDescXmlParser(BaseXmlParser[ModDescModel]):
         dependencies_element = root.find("dependencies")
         if dependencies_element is None:
             return []
-        return [
-            dep.text.strip()
-            for dep in dependencies_element.findall("dependency")
-            if dep.text
-        ]
+        return [dep.text.strip() for dep in dependencies_element.findall("dependency") if dep.text]

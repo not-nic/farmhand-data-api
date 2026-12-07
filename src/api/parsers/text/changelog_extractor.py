@@ -48,9 +48,7 @@ class ChangelogExtractor:
         :return: ExtractedChangelogs containing the cleaned description and the changelog list.
         """
         lines = text.splitlines()
-        header_indices = [
-            line_no for line_no, line in enumerate(lines) if self._is_header(line)
-        ]
+        header_indices = [line_no for line_no, line in enumerate(lines) if self._is_header(line)]
 
         if not header_indices:
             return ExtractedChangelogs(description=text.strip())

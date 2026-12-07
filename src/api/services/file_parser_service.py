@@ -79,9 +79,7 @@ class FileParserService:
         self._extra_content_lower: set[str] = {e.lower() for e in self.extra_content}
         self._excluded_files: set[str] = set(self.filters.excluded_files)
         self._xml_only_names_lower: set[str] = {
-            name.lower()
-            for name, override in self.CONTENT_OVERRIDES.items()
-            if override.xml_only
+            name.lower() for name, override in self.CONTENT_OVERRIDES.items() if override.xml_only
         }
 
     def process(self, filename: str) -> ExtractedZip:

@@ -129,11 +129,11 @@ def make_map(db, mod_detail) -> Callable[..., Map]:
     map_service = MapService(db)
 
     def _make_map(
-            ingestion_status: IngestionStatus = IngestionStatus.EXTRACTED,
-            *,
-            map_id: int | None = None,
-            name: str | None = None,
-            **fields,
+        ingestion_status: IngestionStatus = IngestionStatus.EXTRACTED,
+        *,
+        map_id: int | None = None,
+        name: str | None = None,
+        **fields,
     ) -> Map:
         overrides = {"id": map_id, "name": name}
         detail = mod_detail.model_copy(update={k: v for k, v in overrides.items() if v is not None})

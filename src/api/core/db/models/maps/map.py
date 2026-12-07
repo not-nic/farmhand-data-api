@@ -10,7 +10,7 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 if TYPE_CHECKING:
     from src.api.core.db.models.assets import Asset
-    from src.api.core.db.models.maps import Farmland, InfoLayer, MapInformation, MapVehicle
+    from src.api.core.db.models.maps import Farmland, InfoLayer, MapCrop, MapInformation, MapVehicle
     from src.api.core.db.models.mods import ChangeLog, Dependency, ModDescription
 
 from src.api.constants import IngestionStatus
@@ -50,14 +50,11 @@ class Map(SqlAlchemyBase):
         Enum(IngestionStatus, native_enum=False, length=20),
         default=IngestionStatus.PENDING,
         nullable=False,
-        index=True
+        index=True,
     )
     ingestion_error: Mapped[str | None] = mapped_column(Text, nullable=True)
     ingestion_updated_at: Mapped[datetime] = mapped_column(
-        DateTime,
-        default=datetime.now,
-        onupdate=datetime.now,
-        nullable=False
+        DateTime, default=datetime.now, onupdate=datetime.now, nullable=False
     )
 
     mod_description: Mapped[ModDescription | None] = relationship(
@@ -90,4 +87,8 @@ class Map(SqlAlchemyBase):
 
     vehicles: Mapped[list[MapVehicle]] = relationship(
         "MapVehicle", back_populates="map", cascade="all, delete-orphan"
+    )
+
+    crops: Mapped[list[MapCrop]] = relationship(
+        "MapCrop", back_populates="map", cascade="all, delete-orphan", order_by="MapCrop.name"
     )

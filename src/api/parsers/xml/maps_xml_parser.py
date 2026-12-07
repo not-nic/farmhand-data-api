@@ -34,6 +34,8 @@ class MapsXmlParser(BaseXmlParser[MapsXmlModel]):
             farmlands_filename=self._attr(root, "farmlands", "filename"),
             fields_filename=self._attr(root, "fields", "filename"),
             fill_types_filename=self._attr(root, "fillTypes", "filename"),
+            fill_types_path=self._attr(root, "fillTypes", "filename"),
+            fruit_types_path=self._attr(root, "fruitTypes", "filename"),
             soil_map_path=self._attr(root, "precisionFarming/soilMap", "filename"),
             animals=self._get_animals(root),
         )

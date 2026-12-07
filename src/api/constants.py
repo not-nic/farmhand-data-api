@@ -98,6 +98,7 @@ class XmlHandler(StrEnum):
     MAPS = "maps"
     INFO_LAYERS = "info_layers"
     FARMLANDS = "farmlands"
+    CROPS = "crops"
 
     @staticmethod
     def names(handlers: Iterable[XmlHandler]) -> str:
@@ -118,6 +119,7 @@ class AssetType(StrEnum):
         OVERVIEW - top-down map overview image from maps.xml.
         PREVIEW - map preview/thumbnail image.
     """
+
     ICON = "icon"
     OVERVIEW = "overview"
     PREVIEW = "preview"
@@ -132,6 +134,62 @@ class SoilType(StrEnum):
     SANDY_LOAM = "sandy_loam"
     LOAM = "loam"
     SILTY_CLAY = "silty_clay"
+
+
+class SeedRateLevel(StrEnum):
+    """
+    Precision Farming seed rate levels, in the order the game lists their values.
+    """
+
+    LOW = "low"
+    MEDIUM = "medium"
+    HIGH = "high"
+
+
+class PrecisionFarmingPath(StrEnum):
+    """
+    Paths to Precision Farming entries, from the root of PrecisionFarming.xml (BASE_*)
+    or a map.xml with its own <precisionFarming> block (MAP_*).
+    """
+
+    BASE_NITROGEN = "nitrogenMap/fruitRequirements/fruitRequirement"
+    BASE_SEED_RATES = "seedRateMap/fruitTypes/fruitType"
+    MAP_NITROGEN = "precisionFarming/fruitRequirements/fruitRequirement"
+    MAP_SEED_RATES = "precisionFarming/seedRateMap/fruitTypes/fruitType"
+
+
+# Growth periods in calendar order, paired with their real-world month.
+GROWTH_PERIOD_MONTHS = (
+    ("EARLY_SPRING", "March"),
+    ("MID_SPRING", "April"),
+    ("LATE_SPRING", "May"),
+    ("EARLY_SUMMER", "June"),
+    ("MID_SUMMER", "July"),
+    ("LATE_SUMMER", "August"),
+    ("EARLY_AUTUMN", "September"),
+    ("MID_AUTUMN", "October"),
+    ("LATE_AUTUMN", "November"),
+    ("EARLY_WINTER", "December"),
+    ("MID_WINTER", "January"),
+    ("LATE_WINTER", "February"),
+)
+
+# Safety bound on the harvest month simulation; real crops settle well within two years.
+MAX_GROWTH_SIMULATION_STEPS = 24
+
+
+class MapCropOrigin(StrEnum):
+    """
+    Where a map crop's data came from.
+
+        BASE - the base game catalogue crop, used as-is.
+        OVERRIDE - a map-authored foliage XML replacing a catalogue crop of the same fruit type.
+        CUSTOM - a map-authored foliage XML for a fruit type not in the catalogue.
+    """
+
+    BASE = "base"
+    OVERRIDE = "override"
+    CUSTOM = "custom"
 
 
 class SoilMapSource(StrEnum):
@@ -186,6 +244,7 @@ class AreaType(StrEnum):
     """
     Area Type Enum used within a map.i3d file to split farmlands from unusable areas.
     """
+
     FARMLAND = "Open Land"
     CITY = "City"
     VILLAGE = "Village"

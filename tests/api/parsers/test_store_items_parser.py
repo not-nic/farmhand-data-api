@@ -55,7 +55,11 @@ class TestStoreItemsXmlParser:
         [
             ("vehicles/train/locomotiveUS/locomotiveUS.xml", [], True),
             ("pdlc/fishPack/vehicles/train/wagonGrain/wagonGrain.xml", [], True),
-            ("pdlc/fishPack/vehicles/lizard/aquacultureVessel/a.xml", ["$l10n_function_aquacultureVessel"], True),
+            (
+                "pdlc/fishPack/vehicles/lizard/aquacultureVessel/a.xml",
+                ["$l10n_function_aquacultureVessel"],
+                True,
+            ),
             ("vehicles/kinze/augerWagon/augerWagon.xml", ["$l10n_function_augerWagon"], False),
             ("vehicles/trainer/x/x.xml", [], False),
         ],

@@ -50,9 +50,7 @@ class Vehicle(SqlAlchemyBase):
     __tablename__ = "vehicles"
 
     id: Mapped[UUID] = mapped_column(UUID, primary_key=True, default=uuid7)
-    config_path: Mapped[str] = mapped_column(
-        String(255), nullable=False, unique=True, index=True
-    )
+    config_path: Mapped[str] = mapped_column(String(255), nullable=False, unique=True, index=True)
 
     name: Mapped[str] = mapped_column(String(255), nullable=False)
     brand: Mapped[str | None] = mapped_column(String(255), nullable=True)

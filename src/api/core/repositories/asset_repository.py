@@ -145,9 +145,7 @@ class AssetRepository(Repository[Asset]):
         :param limit: Maximum number of assets to return.
         :return: List of assets that are not ingested.
         """
-        query = self.db.query(self.model).filter(
-            self.model.is_ingested.is_(False), owner_filter
-        )
+        query = self.db.query(self.model).filter(self.model.is_ingested.is_(False), owner_filter)
         if limit is not None:
             query = query.limit(limit)
         return query.all()

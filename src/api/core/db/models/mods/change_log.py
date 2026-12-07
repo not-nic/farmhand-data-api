@@ -21,9 +21,7 @@ class ChangeLog(SqlAlchemyBase):
     __tablename__ = "map_changelogs"
 
     id: Mapped[UUID] = mapped_column(UUID, primary_key=True, default=uuid7)
-    map_id: Mapped[int] = mapped_column(
-        Integer, ForeignKey("maps.id"), nullable=False, index=True
-    )
+    map_id: Mapped[int] = mapped_column(Integer, ForeignKey("maps.id"), nullable=False, index=True)
     version: Mapped[str] = mapped_column(String(50), nullable=False)
     notes: Mapped[list[str]] = mapped_column(JSON, nullable=False, default=list)
     requires_new_savegame: Mapped[bool | None] = mapped_column(Boolean, nullable=True)

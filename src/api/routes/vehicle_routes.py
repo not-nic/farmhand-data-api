@@ -77,6 +77,4 @@ async def get_all_vehicles(
     """
     vehicles: list[Vehicle] = VehicleService(db).filter_vehicles(category=category, brand=brand)
 
-    return VehiclesResponseModel(
-        vehicles=[VehicleResponseModel.from_vehicle(v) for v in vehicles]
-    )
+    return VehiclesResponseModel(vehicles=[VehicleResponseModel.from_vehicle(v) for v in vehicles])

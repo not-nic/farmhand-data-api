@@ -36,7 +36,9 @@ class TestAssetIngestionService:
 
     def test_process_vehicle_assets_converts_and_marks_ingested(self, service, mocker):
         asset = self._vehicle_asset()
-        mocker.patch.object(service.asset_repository, "get_pending_vehicle_assets", return_value=[asset])
+        mocker.patch.object(
+            service.asset_repository, "get_pending_vehicle_assets", return_value=[asset]
+        )
         mark_ingested = mocker.patch.object(service.asset_repository, "mark_ingested")
 
         service.process_vehicle_assets()

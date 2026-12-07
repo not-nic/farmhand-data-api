@@ -2,7 +2,6 @@
 Python module containing a handler for Farming Simulator map vehicles.xml files.
 """
 
-from botocore.exceptions import ClientError
 from sqlalchemy.orm import Session
 
 from src.api.constants import XmlHandler
@@ -26,10 +25,10 @@ class VehiclesXmlHandler(BaseXmlHandler[list[MapVehicleModel]]):
     key = XmlHandler.VEHICLES
 
     def __init__(
-            self,
-            db: Session,
-            aws_service: AwsService,
-            assets_service: AssetsService | None = None,
+        self,
+        db: Session,
+        aws_service: AwsService,
+        assets_service: AssetsService | None = None,
     ) -> None:
         super().__init__(db, aws_service, assets_service)
         self.vehicle_repository = VehicleRepository(db)
@@ -58,11 +57,8 @@ class VehiclesXmlHandler(BaseXmlHandler[list[MapVehicleModel]]):
             return
 
         vehicles_filename = map_obj.mod_description.vehicles_filename
-        try:
-            content = self._get(f"{map_obj.data_uri}/config/{vehicles_filename}")
-        except ClientError as exc:
-            if exc.response.get("Error", {}).get("Code") not in ("NoSuchKey", "404"):
-                raise
+        content = self._get_optional(f"{map_obj.data_uri}/config/{vehicles_filename}")
+        if content is None:
             logger.warning(
                 "[VehiclesXml-Handler]: Skipped '%s' (%d) — '%s' not found in config/.",
                 map_obj.name,

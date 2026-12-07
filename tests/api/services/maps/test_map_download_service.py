@@ -1,6 +1,7 @@
 """
 Python module for testing the Map Download Service.
 """
+
 import pytest
 from botocore.exceptions import ClientError
 from httpx2 import HTTPError
@@ -13,14 +14,7 @@ class TestMapDownloadService:
     Unit tests for the map download service.
     """
 
-    def test_map_service_downloads_map(
-            self,
-            db,
-            mocker,
-            mod_detail,
-            mock_mod_hub_service,
-            mock_s3
-    ):
+    def test_map_service_downloads_map(self, db, mocker, mod_detail, mock_mod_hub_service, mock_s3):
         """
         Test that the map download service retrieves a download URL, streams the
         mod from ModHub, and uploads it to S3 via upload_stream.
@@ -36,9 +30,7 @@ class TestMapDownloadService:
             return_value=expected_uri,
         )
         mocker.patch.object(
-            map_download_service.aws_service,
-            "get_object_size",
-            return_value=512 * 1024 * 1024
+            map_download_service.aws_service, "get_object_size", return_value=512 * 1024 * 1024
         )
 
         uri = map_download_service.download_map(mod_detail.id, mod_detail.zip_filename)
@@ -48,10 +40,10 @@ class TestMapDownloadService:
         assert uri == expected_uri
 
     def test_map_service_raises_http_error_when_download_fails(
-            self,
-            db,
-            mod_detail,
-            mock_mod_hub_service,
+        self,
+        db,
+        mod_detail,
+        mock_mod_hub_service,
     ):
         """
         Test that the map download service re-raises an HTTPError when
@@ -66,7 +58,7 @@ class TestMapDownloadService:
             map_download_service.download_map(mod_detail.id, mod_detail.zip_filename)
 
     def test_map_service_raises_client_error_when_s3_upload_fails(
-            self, mocker, db, mod_detail, mock_mod_hub_service
+        self, mocker, db, mod_detail, mock_mod_hub_service
     ):
         """
         Test that the map download service re-raises a ClientError when the
