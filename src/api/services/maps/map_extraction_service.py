@@ -15,6 +15,7 @@ from src.api.core.exceptions import MapProcessingError
 from src.api.core.logger import logger
 from src.api.services.aws.aws_service import AwsService
 from src.api.services.file_parser_service import FileParserService
+from src.api.services.maps.map_crop_extraction_service import MapCropExtractionService
 from src.api.services.maps.map_service import MapService
 
 
@@ -33,10 +34,12 @@ class MapExtractionService:
         map_service: MapService | None = None,
         aws_service: AwsService | None = None,
         file_parser_service: FileParserService | None = None,
+        crop_extraction_service: MapCropExtractionService | None = None,
     ):
         self.map_service = map_service or MapService(db)
         self.aws_service = aws_service or AwsService()
         self.file_parser_service = file_parser_service or FileParserService()
+        self.crop_extraction_service = crop_extraction_service or MapCropExtractionService()
 
     def extract_map_files(self, map_obj: Map) -> None:
         """
@@ -60,6 +63,8 @@ class MapExtractionService:
 
             try:
                 extracted = self.file_parser_service.process(temp_zip.name)
+                crop_files = self.crop_extraction_service.extract(temp_zip.name, extracted.root_dir)
+                extracted.files = list(dict.fromkeys([*extracted.files, *crop_files]))
                 total_mb = sum(f.stat().st_size for f in extracted.files) / (1024 * 1024)
             except (FileNotFoundError, BadZipFile, PermissionError) as exc:
                 logger.error(
