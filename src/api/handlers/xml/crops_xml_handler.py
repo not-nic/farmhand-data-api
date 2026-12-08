@@ -80,7 +80,7 @@ class CropsXmlHandler(BaseXmlHandler[list[MapCrop]]):
         by_fruit_type = {crop.fruit_type.upper(): crop for crop in catalogue}
         by_config_path = {crop.config_path: crop for crop in catalogue}
 
-        filenames = self._crop_list(map_obj, parsed_map.fruit_types_path, catalogue)
+        filenames = self._crop_list(map_obj, parsed_map.fruit_types_path)
         prices = self._map_prices(map_obj, parsed_map.fill_types_path)
         requirements = PrecisionFarmingXmlParser().parse(map_xml)
 
@@ -103,15 +103,33 @@ class CropsXmlHandler(BaseXmlHandler[list[MapCrop]]):
             self._apply_overrides(entry, prices, requirements, catalogue_crop)
             resolved.append(entry)
 
-        # The game adds its non-default crops (e.g. DLC onions) to every map.
-        for crop in catalogue:
-            if not crop.default_crop and crop.fruit_type.upper() not in seen_fruit_types:
-                entry = self._from_catalogue(
-                    crop, f"{BaseGamePathPrefix.DATA_DIR}{crop.config_path}"
-                )
-                self._apply_overrides(entry, prices, requirements, crop)
-                resolved.append(entry)
+        self._set_default_crops(resolved, catalogue, seen_fruit_types, prices, requirements)
         return resolved
+
+    def _set_default_crops(
+        self,
+        resolved: list[MapCrop],
+        catalogue: list[Crop],
+        seen_fruit_types: set[str],
+        prices: dict[str, float],
+        requirements: dict[str, PrecisionFarmingCropModel],
+    ) -> None:
+        """
+        Add every crop the map doesn't (re)define, since map fruitTypes
+        files may list only their custom crops.
+
+        :param resolved: The map's resolved crops so far, appended to in place.
+        :param catalogue: Every catalogue crop.
+        :param seen_fruit_types: Upper-case fruit types the map already resolved.
+        :param prices: Prices from the map's own fill types, by upper-case fruit_type.
+        :param requirements: Precision Farming nitrogen fields from map.xml, by fruit_type.
+        """
+        for crop in catalogue:
+            if crop.fruit_type.upper() in seen_fruit_types:
+                continue
+            entry = self._from_catalogue(crop, f"{BaseGamePathPrefix.DATA_DIR}{crop.config_path}")
+            self._apply_overrides(entry, prices, requirements, crop)
+            resolved.append(entry)
 
     def _fetch(self, map_obj: Map, uri: str, basename: str) -> bytes | None:
         """
@@ -144,22 +162,15 @@ class CropsXmlHandler(BaseXmlHandler[list[MapCrop]]):
         basename = self._basename(path)
         return self._fetch(map_obj, f"{map_obj.data_uri}/config/{basename}", basename)
 
-    def _crop_list(
-        self, map_obj: Map, fruit_types_path: str | None, catalogue: list[Crop]
-    ) -> list[str]:
+    def _crop_list(self, map_obj: Map, fruit_types_path: str | None) -> list[str]:
         """
         :param map_obj: The map being processed.
         :param fruit_types_path: map.xml's <fruitTypes filename>, if any.
-        :param catalogue: Every catalogue crop.
-        :return: Fruit type filenames to resolve, as written in the source file.
+        :return: Fruit type filenames from the map's own fruitTypes file, as written, or an
+            empty list if it has none (the catalogue crops are added afterwards).
         """
-        default_filenames = [
-            f"{BaseGamePathPrefix.DATA_DIR}{crop.config_path}"
-            for crop in catalogue
-            if crop.default_crop
-        ]
         content = self._config_file(map_obj, fruit_types_path)
-        return FruitTypesXmlParser().parse(content) if content is not None else default_filenames
+        return FruitTypesXmlParser().parse(content) if content is not None else []
 
     def _map_prices(self, map_obj: Map, fill_types_path: str | None) -> dict[str, float]:
         """

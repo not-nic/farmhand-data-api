@@ -16,6 +16,13 @@ RYE_FOLIAGE = b"""<foliageType>
 </fruitType>
 </foliageType>"""
 
+WHEAT_FOLIAGE = b"""<foliageType>
+<fruitType name="wheat" shownOnMap="true">
+    <harvest litersPerSqm="1.5"/>
+    <seeding litersPerSqm="0.02" isAvailable="true"/>
+</fruitType>
+</foliageType>"""
+
 MEADOW_FOLIAGE = b"""<foliageType>
 <fruitType name="meadow" shownOnMap="false"/>
 </foliageType>"""
@@ -105,7 +112,7 @@ class TestCropsXmlHandlerResolve:
         assert entry.fruit_type == "BARLEY"
         assert entry.name == "Barley"
 
-    def test_non_default_catalogue_crops_are_added_to_every_map(self, db, make_map, mocker):
+    def test_catalogue_crops_the_map_does_not_list_are_added(self, db, make_map, mocker):
         db.add(_barley_crop())
         db.add(
             Crop(
@@ -141,10 +148,55 @@ class TestCropsXmlHandlerResolve:
 
         resolved = {c.fruit_type: c for c in handler._resolve(map_obj, map_xml)}
 
-        assert set(resolved) == {"RYE", "ONION"}
+        assert set(resolved) == {"RYE", "ONION", "BARLEY"}
+        assert resolved["BARLEY"].origin == MapCropOrigin.BASE
+        assert resolved["BARLEY"].config_path == "$data/foliage/barley/barley.xml"
         assert resolved["ONION"].origin == MapCropOrigin.BASE
         assert resolved["ONION"].config_path == "$data/foliage/onion/onion.xml"
         assert resolved["ONION"].price_per_liter == 0.9
+
+    def test_custom_only_fruit_types_keep_base_crops_unless_redefined(self, db, make_map, mocker):
+        """
+        Some maps (e.g. 312208) list only their custom crops; base crops are still
+        available, but one the map redefines comes from the map's own foliage.
+        """
+        db.add(_barley_crop())
+        db.add(
+            Crop(
+                fruit_type="WHEAT",
+                name="Wheat",
+                config_path="foliage/wheat/wheat.xml",
+                yield_liters_per_sqm=0.9,
+                default_crop=True,
+            )
+        )
+        db.commit()
+        map_obj = make_map(data_uri="s3://bucket/map")
+        aws = _aws(
+            mocker,
+            {
+                "s3://bucket/map/config/fruitTypes.xml": (
+                    b"<map><fruitTypes>"
+                    b'<fruitType filename="maps/foliage/rye/rye.xml"/>'
+                    b'<fruitType filename="maps/foliage/wheat/wheat.xml"/>'
+                    b"</fruitTypes></map>"
+                ),
+                "s3://bucket/map/extra/crops/rye.xml": RYE_FOLIAGE,
+                "s3://bucket/map/extra/crops/wheat.xml": WHEAT_FOLIAGE,
+            },
+        )
+        handler = CropsXmlHandler(db, aws)
+        map_xml = b'<map><fruitTypes filename="maps/config/fruitTypes.xml"/></map>'
+
+        resolved = handler._resolve(map_obj, map_xml)
+        by_fruit_type = {c.fruit_type: c for c in resolved}
+
+        assert len(resolved) == 3
+        assert by_fruit_type["RYE"].origin == MapCropOrigin.CUSTOM
+        assert by_fruit_type["WHEAT"].origin == MapCropOrigin.OVERRIDE
+        assert by_fruit_type["WHEAT"].config_path == "maps/foliage/wheat/wheat.xml"
+        assert by_fruit_type["WHEAT"].yield_liters_per_sqm == 1.5
+        assert by_fruit_type["BARLEY"].origin == MapCropOrigin.BASE
 
     def test_a_non_default_crop_the_map_lists_is_not_duplicated(self, db, make_map, mocker):
         db.add(_barley_crop(default_crop=False))
