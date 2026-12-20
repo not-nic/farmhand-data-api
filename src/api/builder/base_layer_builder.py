@@ -249,11 +249,7 @@ class BaseMapLayerBuilder(ABC):
             coordinates = [coordinates]
 
         offset_x, offset_y = offset
-
-        if coordinate_scale != 1.0:
-            return [
-                [round((x + offset_x) * coordinate_scale), round((y + offset_y) * coordinate_scale)]
-                for x, y in coordinates
-            ]
-
-        return [[x + offset_x, y + offset_y] for x, y in coordinates]
+        return [
+            [round((x + offset_x) * coordinate_scale), round((y + offset_y) * coordinate_scale)]
+            for x, y in coordinates
+        ]
