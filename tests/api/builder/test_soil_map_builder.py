@@ -2,8 +2,6 @@
 Module containing unit tests for the soil map builder.
 """
 
-from unittest.mock import ANY
-
 import numpy as np
 import pytest
 
@@ -77,9 +75,11 @@ class TestSoilMapBuilder:
         builder.process_map(Map(id=MAP_ID, information=information), None)
 
         update.assert_any_call(
-            farmlands[0], soil_types={"loamy_sand": 50.0, "loam": 50.0}, soil_zones=ANY
+            farmlands[0], soil_types={"loamy_sand": 50.0, "loam": 50.0}, soil_zones=mocker.ANY
         )
-        update.assert_any_call(farmlands[1], soil_types={"silty_clay": 100.0}, soil_zones=ANY)
+        update.assert_any_call(
+            farmlands[1], soil_types={"silty_clay": 100.0}, soil_zones=mocker.ANY
+        )
         update_source.assert_called_once_with(information, soil_map_source=SoilMapSource.MAP)
 
     def test_process_map_base_game_soil_map(self, builder, farmlands, update_source, mocker):
@@ -121,9 +121,11 @@ class TestSoilMapBuilder:
             builder.resources_bucket.build_uri(SoilMapBuilder.GENERIC_SOIL_MAP_KEY)
         )
         update.assert_any_call(
-            farmlands[0], soil_types={"loamy_sand": 50.0, "loam": 50.0}, soil_zones=ANY
+            farmlands[0], soil_types={"loamy_sand": 50.0, "loam": 50.0}, soil_zones=mocker.ANY
         )
-        update.assert_any_call(farmlands[1], soil_types={"silty_clay": 100.0}, soil_zones=ANY)
+        update.assert_any_call(
+            farmlands[1], soil_types={"silty_clay": 100.0}, soil_zones=mocker.ANY
+        )
         update_source.assert_called_once_with(information, soil_map_source=SoilMapSource.GENERIC)
 
     def test_process_map_skips_until_generic_uploaded(self, builder, farmlands, mocker):
