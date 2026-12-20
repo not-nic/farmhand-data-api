@@ -4,6 +4,7 @@ Repository for Farmland database interactions.
 
 from uuid import UUID
 
+from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
 from src.api.core.db.models.maps import Farmland
@@ -59,11 +60,15 @@ class FarmlandRepository(Repository[Farmland]):
 
     def get_pending_soil_types(self) -> list[Farmland]:
         """
-        Get farmlands that don't yet have soil types computed.
+        Get farmlands that don't yet have soil types or soil zones computed.
 
-        :return: (list) of farmlands awaiting soil types.
+        :return: (list) of farmlands awaiting soil types or soil zones.
         """
-        return self.db.query(self.model).filter(self.model.soil_types.is_(None)).all()
+        return (
+            self.db.query(self.model)
+            .filter(or_(self.model.soil_types.is_(None), self.model.soil_zones.is_(None)))
+            .all()
+        )
 
     def upsert(
         self,

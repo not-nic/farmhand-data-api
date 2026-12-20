@@ -27,26 +27,9 @@ class FarmlandBuilder(BaseMapLayerBuilder):
     Class to create farmlands from a map's 'infoLayer_farmlands.grle' file.
     """
 
-    # The furthest a stored vertex may sit from the farmland boundary.
-    CONTOUR_TOLERANCE_METERS: float = 3.0
-
-    # Floor on the above in layer pixels; subpixel tolerance preserves noise.
-    MIN_CONTOUR_EPSILON: float = 1.0
-
-    # Vertex ceiling per farmland. Exceeding it simplifies past the tolerance,
-    # so it caps pathological boundaries.
-    MAX_CONTOUR_VERTICES: int = 250
-
-    # Smallest contour area, in layer pixels, still treated as a field.
-    MIN_CONTOUR_PIXELS: int = 24
-
     # Share of a contour's interior belonging to the farmland. Fields score
     # ~1.0; a value threading between them encircles the map filling little.
     MIN_CONTOUR_FILL_RATIO: float = 0.5
-
-    # Opening kernel width in layer pixels; erases thinner mask features.
-    # Raise to 5 for a full-resolution layer.
-    OPENING_KERNEL_SIZE: int = 3
 
     def __init__(self, db: Session) -> None:
         super().__init__(db)
@@ -304,49 +287,15 @@ class FarmlandBuilder(BaseMapLayerBuilder):
 
         qualifying: list[np.ndarray] = [
             contour
-            for contour in contours
-            if cv2.contourArea(contour) >= cls.MIN_CONTOUR_PIXELS
-            and cls._fill_ratio(cleaned, contour) >= cls.MIN_CONTOUR_FILL_RATIO
+            for contour in cls._large_contours(contours)
+            if cls._fill_ratio(cleaned, contour) >= cls.MIN_CONTOUR_FILL_RATIO
         ]
 
         if not qualifying:
             return []
 
         largest: np.ndarray = max(qualifying, key=cv2.contourArea)
-        simplified: np.ndarray = cls._simplify(largest, coordinate_scale)
-        coordinates: list = simplified.squeeze().tolist()
-
-        # A single-point contour squeezes down to a flat [x, y] pair
-        # rather than a list of pairs — wrap it back into one.
-        if coordinates and isinstance(coordinates[0], int):
-            coordinates = [coordinates]
-
-        if coordinate_scale != 1.0:
-            coordinates = [
-                [round(x * coordinate_scale), round(y * coordinate_scale)] for x, y in coordinates
-            ]
-
-        return coordinates
-
-    @classmethod
-    def _clean_mask(cls, mask: np.ndarray) -> np.ndarray:
-        """
-        Remove the 1-2px borders that .grle to .png conversion smears along
-        field boundaries. Opening erases features thinner than the kernel and
-        leaves the field body untouched.
-
-        :param mask: (np.ndarray) Boolean pixel mask for a farmland.
-        :return: (np.ndarray) Cleaned uint8 mask, 0 or 1 per pixel.
-        """
-        as_uint8: np.ndarray = mask.astype(np.uint8)
-
-        if not cls.OPENING_KERNEL_SIZE:
-            return as_uint8
-
-        kernel: np.ndarray = cv2.getStructuringElement(
-            cv2.MORPH_ELLIPSE, (cls.OPENING_KERNEL_SIZE, cls.OPENING_KERNEL_SIZE)
-        )
-        return cv2.morphologyEx(as_uint8, cv2.MORPH_OPEN, kernel)
+        return cls._contour_polygon(largest, coordinate_scale)
 
     @staticmethod
     def _fill_ratio(mask: np.ndarray, contour: np.ndarray) -> float:
@@ -374,33 +323,6 @@ class FarmlandBuilder(BaseMapLayerBuilder):
         # count by the polygon's own area gives the occupied fraction.
         occupied: int = int((mask[y : y + height, x : x + width] & interior).sum())
         return occupied / area
-
-    @classmethod
-    def _simplify(cls, contour: np.ndarray, coordinate_scale: float) -> np.ndarray:
-        """
-        Simplify a contour to within CONTOUR_TOLERANCE_METERS of its true shape.
-
-        :param contour: (np.ndarray) Raw contour from cv2.findContours.
-        :param coordinate_scale: (float) Meters per farmlands-layer pixel, used to
-            convert the tolerance into the pixel space the contour lives in.
-        :return: (np.ndarray) Simplified contour.
-        """
-        # Tolerance is defined in map meters; approxPolyDP works in layer
-        # pixels, so divide by the meters-per-pixel scale to convert.
-        epsilon: float = max(
-            cls.MIN_CONTOUR_EPSILON, cls.CONTOUR_TOLERANCE_METERS / coordinate_scale
-        )
-
-        simplified: np.ndarray = cv2.approxPolyDP(contour, epsilon, True)
-
-        # Bounded: epsilon grows geometrically and any polygon degenerates to
-        # three or four points long before it reaches the perimeter.
-        perimeter: float = cv2.arcLength(contour, True)
-        while len(simplified) > cls.MAX_CONTOUR_VERTICES and epsilon < perimeter:
-            epsilon *= 1.5
-            simplified = cv2.approxPolyDP(contour, epsilon, True)
-
-        return simplified
 
     @staticmethod
     def _get_unbuyable_values(parsed_i3d: I3dModel) -> set[int] | None:
