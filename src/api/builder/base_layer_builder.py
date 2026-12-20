@@ -3,8 +3,10 @@ Python module containing an abstract base class for map layer builders.
 """
 
 from abc import ABC, abstractmethod
+from collections.abc import Iterable
 from io import BytesIO
 
+import cv2
 import numpy as np
 from PIL import Image
 from sqlalchemy.orm import Session
@@ -26,6 +28,23 @@ class BaseMapLayerBuilder(ABC):
     Base class for a single map layer builder, requires each implementation
     to implement process_pending() to handle each layer within amap.
     """
+
+    # The furthest a stored vertex may sit from the farmland boundary.
+    CONTOUR_TOLERANCE_METERS: float = 3.0
+
+    # Floor on the above in layer pixels; subpixel tolerance preserves noise.
+    MIN_CONTOUR_EPSILON: float = 1.0
+
+    # Vertex ceiling per farmland. Exceeding it simplifies past the tolerance,
+    # so it caps pathological boundaries.
+    MAX_CONTOUR_VERTICES: int = 250
+
+    # Smallest contour area, in layer pixels, still treated as a field.
+    MIN_CONTOUR_PIXELS: int = 24
+
+    # Opening kernel width in layer pixels; erases thinner mask features.
+    # Raise to 5 for a full-resolution layer.
+    OPENING_KERNEL_SIZE: int = 3
 
     def __init__(self, db: Session) -> None:
         self.info_layer_repository = InfoLayerRepository(db)
@@ -152,3 +171,85 @@ class BaseMapLayerBuilder(ABC):
             }
 
         return composition
+
+    @classmethod
+    def _clean_mask(cls, mask: np.ndarray) -> np.ndarray:
+        """
+        Remove the 1-2px borders that .grle to .png conversion smears along
+        field boundaries. Opening erases features thinner than the kernel and
+        leaves the field body untouched.
+
+        :param mask: (np.ndarray) Boolean pixel mask for a farmland.
+        :return: (np.ndarray) Cleaned uint8 mask, 0 or 1 per pixel.
+        """
+        as_uint8: np.ndarray = mask.astype(np.uint8)
+
+        if not cls.OPENING_KERNEL_SIZE:
+            return as_uint8
+
+        kernel: np.ndarray = cv2.getStructuringElement(
+            cv2.MORPH_ELLIPSE, (cls.OPENING_KERNEL_SIZE, cls.OPENING_KERNEL_SIZE)
+        )
+        return cv2.morphologyEx(as_uint8, cv2.MORPH_OPEN, kernel)
+
+    @classmethod
+    def _large_contours(cls, contours: Iterable[np.ndarray]) -> list[np.ndarray]:
+        """
+        Drop contours smaller than MIN_CONTOUR_PIXELS.
+
+        :param contours: (Iterable[np.ndarray]) Contours from cv2.findContours.
+        :return: (list[np.ndarray]) The contours at or above the minimum area.
+        """
+        return [c for c in contours if cv2.contourArea(c) >= cls.MIN_CONTOUR_PIXELS]
+
+    @classmethod
+    def _simplify(cls, contour: np.ndarray, coordinate_scale: float) -> np.ndarray:
+        """
+        Simplify a contour to within CONTOUR_TOLERANCE_METERS of its true shape.
+
+        :param contour: (np.ndarray) Raw contour from cv2.findContours.
+        :param coordinate_scale: (float) Meters per farmlands-layer pixel, used to
+            convert the tolerance into the pixel space the contour lives in.
+        :return: (np.ndarray) Simplified contour.
+        """
+        # Tolerance is defined in map meters; approxPolyDP works in layer
+        # pixels, so divide by the meters-per-pixel scale to convert.
+        epsilon: float = max(
+            cls.MIN_CONTOUR_EPSILON, cls.CONTOUR_TOLERANCE_METERS / coordinate_scale
+        )
+
+        simplified: np.ndarray = cv2.approxPolyDP(contour, epsilon, True)
+
+        # Bounded: epsilon grows geometrically and any polygon degenerates to
+        # three or four points long before it reaches the perimeter.
+        perimeter: float = cv2.arcLength(contour, True)
+        while len(simplified) > cls.MAX_CONTOUR_VERTICES and epsilon < perimeter:
+            epsilon *= 1.5
+            simplified = cv2.approxPolyDP(contour, epsilon, True)
+
+        return simplified
+
+    @classmethod
+    def _contour_polygon(
+        cls, contour: np.ndarray, coordinate_scale: float = 1.0, offset: tuple[int, int] = (0, 0)
+    ) -> list[list[int]]:
+        """
+        Simplify a contour into [x, y] vertices in the map's coordinate space.
+
+        :param contour: (np.ndarray) Raw contour from cv2.findContours.
+        :param coordinate_scale: (float) Meters per layer pixel, 1.0 when the layer already matches the map.
+        :param offset: (tuple[int, int]) Layer pixels to add to each vertex, e.g. a crop's origin.
+        :return: (list[list[int]]) The polygon's [x, y] vertices.
+        """
+        coordinates: list = cls._simplify(contour, coordinate_scale).squeeze().tolist()
+
+        # A single-point contour squeezes down to a flat [x, y] pair
+        # rather than a list of pairs — wrap it back into one.
+        if coordinates and isinstance(coordinates[0], int):
+            coordinates = [coordinates]
+
+        offset_x, offset_y = offset
+        return [
+            [round((x + offset_x) * coordinate_scale), round((y + offset_y) * coordinate_scale)]
+            for x, y in coordinates
+        ]

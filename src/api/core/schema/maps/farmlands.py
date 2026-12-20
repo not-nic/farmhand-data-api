@@ -2,7 +2,11 @@
 Pydantic models for a parsed farmlands.xml file.
 """
 
-from pydantic import BaseModel, ConfigDict, Field
+from typing import Any
+
+from pydantic import BaseModel, ConfigDict, Field, model_serializer
+
+Polygon = list[list[int]]
 
 
 class FarmlandXmlEntryModel(BaseModel):
@@ -24,6 +28,27 @@ class FarmlandsXmlModel(BaseModel):
     farmlands: list[FarmlandXmlEntryModel] = Field(default_factory=list)
 
 
+class SoilZones(BaseModel):
+    """
+    The polygons covering each soil type within a farmland, keyed like its soil types.
+    """
+
+    loamy_sand: list[Polygon] | None = None
+    sandy_loam: list[Polygon] | None = None
+    loam: list[Polygon] | None = None
+    silty_clay: list[Polygon] | None = None
+
+    @model_serializer(mode="wrap")
+    def _drop_unset_soils(self, handler: Any) -> dict[str, Any]:
+        """
+        Leave soils with no zones out of the dump, so the stored shape stays stable.
+
+        :param handler: (Any) Pydantic's default serializer.
+        :return: (dict[str, Any]) The dump without unset soils.
+        """
+        return {soil: zones for soil, zones in handler(self).items() if zones is not None}
+
+
 class FarmlandResponse(BaseModel):
     """
     Pydantic response model for a single farmland.
@@ -37,6 +62,7 @@ class FarmlandResponse(BaseModel):
     coordinates: list | None = None
     soil_types: dict[str, float] | None = None
     area_types: dict[str, float] | None = None
+    soil_zones: SoilZones | None = None
 
     model_config = ConfigDict(from_attributes=True)
 
