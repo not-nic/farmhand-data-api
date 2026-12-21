@@ -6,14 +6,17 @@ Routes:
     - GET /maps/{map_id}: Get a map by its ModHub ID.
 """
 
-from fastapi import APIRouter, HTTPException, status
+from typing import Annotated
 
-from src.api.constants import FarmhandMapFilters
+from fastapi import APIRouter, HTTPException, Query, status
+
 from src.api.core.dependencies import SessionDep
 from src.api.core.schema.maps import (
-    MapPreviewsResponse,
+    MapPreviewQuery,
+    MapPreviewResponse,
     MapResponse,
 )
+from src.api.core.schema.pagination import Page
 from src.api.services.maps.map_service import MapService
 
 router = APIRouter(prefix="/maps", tags=["Maps"])
@@ -22,17 +25,16 @@ router = APIRouter(prefix="/maps", tags=["Maps"])
 @router.get("", status_code=status.HTTP_200_OK)
 async def get_maps(
     db: SessionDep,
-    category: FarmhandMapFilters | None = None,
-) -> MapPreviewsResponse:
+    query: Annotated[MapPreviewQuery, Query()],
+) -> Page[MapPreviewResponse]:
     """
-    Get a preview of every available map.
+    Get a page of map previews.
     :param db: Database session dependency.
-    :param category: (Optional) restrict to a single map category, e.g. "map_europe".
-    :return: Map previews, ordered by name.
+    :param query: (MapPreviewQuery) optional category and name/author search, plus limit and offset.
+    :return: (Page[MapPreviewResponse]) a page of map previews, ordered by name.
     """
     try:
-        previews = MapService(db).get_map_previews(category=category)
-        return MapPreviewsResponse(maps=previews, count=len(previews))
+        return MapService(db).get_map_previews(query)
     except ValueError as exc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc))
 
