@@ -5,7 +5,7 @@ Module containing Map pydantic models.
 from datetime import date
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from src.api.constants import FarmhandMapFilters, SeedRateLevel
 from src.api.core.db.models import Map, MapCrop, MapVehicle
@@ -16,6 +16,7 @@ from src.api.core.schema.mods.mod_desc import (
     ChangeLogResponse,
     DependencyResponse,
 )
+from src.api.core.schema.pagination import PaginationParams
 from src.api.utils import display_name
 
 
@@ -224,13 +225,13 @@ class MapPreviewResponse(BaseModel):
     model_config = ConfigDict(arbitrary_types_allowed=True)
 
 
-class MapPreviewsResponse(BaseModel):
+class MapPreviewQuery(PaginationParams):
     """
-    Pydantic response model for a list of map previews.
+    Pydantic model for the GET /maps query parameters.
     """
 
-    maps: list[MapPreviewResponse]
-    count: int
+    category: FarmhandMapFilters | None = None
+    search: str | None = Field(default=None, min_length=1)
 
 
 class MapUploadResponse(BaseModel):

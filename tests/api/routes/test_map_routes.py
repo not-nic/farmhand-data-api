@@ -2,6 +2,7 @@
 Tests for the GET /maps route.
 """
 
+import pytest
 from fastapi import status
 from fastapi.testclient import TestClient
 
@@ -123,8 +124,8 @@ class TestGetMapPreviews:
 
         assert response.status_code == status.HTTP_200_OK
         body = response.json()
-        assert body["count"] == 1
-        assert body["maps"] == [
+        assert body["total"] == 1
+        assert body["items"] == [
             {
                 "id": 1,
                 "name": "Custom Farms",
@@ -149,7 +150,7 @@ class TestGetMapPreviews:
         _add_map(db, map_id=1, name="No Starting", farmlands=(False, False))
         _add_map(db, map_id=2, name="Some Farmlands", farmlands=(True, True, False))
 
-        previews = {m["id"]: m for m in client.get(self.MAPS_URL).json()["maps"]}
+        previews = {m["id"]: m for m in client.get(self.MAPS_URL).json()["items"]}
 
         assert (previews[1]["farmland_count"], previews[1]["starting_farmland_count"]) == (2, 0)
         assert (previews[2]["farmland_count"], previews[2]["starting_farmland_count"]) == (3, 2)
@@ -163,7 +164,7 @@ class TestGetMapPreviews:
 
         body = client.get(self.MAPS_URL).json()
 
-        assert [m["id"] for m in body["maps"]] == [1]
+        assert [m["id"] for m in body["items"]] == [1]
 
     def test_only_parsed_or_completed_maps_are_returned(self, client: TestClient, db):
         """
@@ -189,8 +190,8 @@ class TestGetMapPreviews:
 
         body = client.get(self.MAPS_URL).json()
 
-        assert body["count"] == 2
-        assert {m["id"] for m in body["maps"]} == {1, 7}
+        assert body["total"] == 2
+        assert {m["id"] for m in body["items"]} == {1, 7}
 
     def test_category_filter(self, client: TestClient, db):
         """
@@ -203,8 +204,8 @@ class TestGetMapPreviews:
 
         assert response.status_code == status.HTTP_200_OK
         body = response.json()
-        assert body["count"] == 1
-        assert body["maps"][0]["name"] == "Euro Map"
+        assert body["total"] == 1
+        assert body["items"][0]["name"] == "Euro Map"
 
     def test_category_filter_rejects_invalid_value(self, client: TestClient, db):
         """
@@ -227,7 +228,7 @@ class TestGetMapPreviews:
         )
         _add_map(db, map_id=2, name="Without Assets")
 
-        previews = {m["id"]: m for m in client.get(self.MAPS_URL).json()["maps"]}
+        previews = {m["id"]: m for m in client.get(self.MAPS_URL).json()["items"]}
 
         assert previews[1]["icon_uri"] == "s3://assets/1/icon.webp"
         assert previews[1]["overview_uri"] == "s3://assets/1/overview.webp"
@@ -242,7 +243,7 @@ class TestGetMapPreviews:
         _add_map(db, map_id=1, name="Alpha Farms")
         _add_map(db, map_id=2, name="Mike Farms")
 
-        names = [m["name"] for m in client.get(self.MAPS_URL).json()["maps"]]
+        names = [m["name"] for m in client.get(self.MAPS_URL).json()["items"]]
 
         assert names == ["Alpha Farms", "Mike Farms", "Zulu Farms"]
 
@@ -253,4 +254,71 @@ class TestGetMapPreviews:
         response = client.get(self.MAPS_URL)
 
         assert response.status_code == status.HTTP_200_OK
-        assert response.json() == {"maps": [], "count": 0}
+        assert response.json() == {"items": [], "total": 0, "limit": 25, "offset": 0}
+
+    @pytest.mark.parametrize(
+        ("limit", "offset", "expected"),
+        [
+            (2, 0, ["Alpha", "Bravo"]),
+            (2, 2, ["Charlie", "Delta"]),
+            (2, 4, ["Echo"]),
+            (2, 10, []),
+        ],
+    )
+    def test_limit_and_offset_slice_results(
+        self, client: TestClient, db, limit: int, offset: int, expected: list[str]
+    ):
+        """
+        Test that previews are sliced and the total is unchanged when limit and offset are set.
+
+        :param client: (TestClient) FastAPI test client fixture.
+        :param db: (Session) Database session fixture.
+        :param limit: (int) The page size.
+        :param offset: (int) The number of maps to skip.
+        :param expected: (list) The map names expected on the page.
+        """
+        for map_id, name in enumerate(["Alpha", "Bravo", "Charlie", "Delta", "Echo"], start=1):
+            _add_map(db, map_id=map_id, name=name)
+
+        body = client.get(self.MAPS_URL, params={"limit": limit, "offset": offset}).json()
+
+        assert ([m["name"] for m in body["items"]], body["total"]) == (expected, 5)
+
+    @pytest.mark.parametrize(
+        ("search", "expected"),
+        [("green", "Greenfield"), ("GREEN", "Greenfield"), ("ann", "Hillside")],
+    )
+    def test_search_matches_name_or_author_case_insensitively(
+        self, client: TestClient, db, search: str, expected: str
+    ):
+        """
+        Test that previews match the search on name or author when the case differs.
+
+        :param client: (TestClient) FastAPI test client fixture.
+        :param db: (Session) Database session fixture.
+        :param search: (str) The search term.
+        :param expected: (str) The name of the only map expected to match.
+        """
+        _add_map(db, map_id=1, name="Greenfield", author="someone")
+        _add_map(db, map_id=2, name="Hillside", author="Annie")
+        _add_map(db, map_id=3, name="Unrelated", author="other")
+
+        body = client.get(self.MAPS_URL, params={"search": search}).json()
+
+        assert [m["name"] for m in body["items"]] == [expected]
+
+    @pytest.mark.parametrize(
+        "params",
+        [{"limit": 0}, {"limit": 101}, {"offset": -1}, {"unknown": "value"}],
+    )
+    def test_invalid_query_params_return_422(self, client: TestClient, db, params: dict):
+        """
+        Test that a 422 is returned when a query param is out of range or unknown.
+
+        :param client: (TestClient) FastAPI test client fixture.
+        :param db: (Session) Database session fixture.
+        :param params: (dict) The query params to send.
+        """
+        response = client.get(self.MAPS_URL, params=params)
+
+        assert response.status_code == status.HTTP_422_UNPROCESSABLE_ENTITY

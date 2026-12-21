@@ -1,7 +1,7 @@
 from .maps import (
     MapModel,
+    MapPreviewQuery,
     MapPreviewResponse,
-    MapPreviewsResponse,
     MapResponse,
     MapUploadResponse,
 )
@@ -9,7 +9,7 @@ from .maps import (
 __all__ = [
     "MapModel",
     "MapResponse",
-    "MapPreviewsResponse",
+    "MapPreviewQuery",
     "MapPreviewResponse",
     "MapUploadResponse",
 ]

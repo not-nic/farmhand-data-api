@@ -5,12 +5,14 @@ when new maps are released.
 
 from datetime import datetime
 
+from sqlalchemy.engine import Row
 from sqlalchemy.orm import Session
 
 from src.api.constants import FarmhandMapFilters, IngestionStatus
 from src.api.core.db.models import Map
 from src.api.core.repositories import MapRepository
-from src.api.core.schema.maps import MapModel, MapPreviewResponse
+from src.api.core.schema.maps import MapModel, MapPreviewQuery, MapPreviewResponse
+from src.api.core.schema.pagination import Page
 
 
 class MapService:
@@ -40,43 +42,13 @@ class MapService:
         """
         return self.map_repository.get_by_id(map_id)
 
-    def get_map_previews(
-        self,
-        category: FarmhandMapFilters | None = None,
-    ) -> list[MapPreviewResponse]:
+    def get_map_previews(self, query: MapPreviewQuery) -> Page[MapPreviewResponse]:
         """
-        Get a preview of every available map.
-        :param category: (Optional) restrict to a single map category.
-        :return: Map previews, ordered by name.
+        Get a page of map previews.
+        :param query: (MapPreviewQuery) the category, search and pagination to apply.
+        :return: (Page[MapPreviewResponse]) a page of map previews, ordered by name.
         """
-        rows = self.map_repository.get_previews(category=category)
-        return [
-            MapPreviewResponse(
-                id=map_obj.id,
-                name=map_obj.name,
-                category=FarmhandMapFilters(map_obj.category),
-                author=map_obj.author,
-                version=map_obj.version,
-                release_date=map_obj.release_date,
-                tagline=tagline,
-                width=width,
-                height=height,
-                icon_uri=icon_uri,
-                overview_uri=overview_uri,
-                farmland_count=farmland_count,
-                starting_farmland_count=starting_farmland_count,
-            )
-            for (
-                map_obj,
-                tagline,
-                width,
-                height,
-                icon_uri,
-                overview_uri,
-                farmland_count,
-                starting_farmland_count,
-            ) in rows
-        ]
+        return self.map_repository.get_previews(query).map(self._to_preview)
 
     def get_maps_by_status(self, status: IngestionStatus) -> list[Map]:
         """
@@ -117,3 +89,37 @@ class MapService:
         :return: List of stalled maps.
         """
         return self.map_repository.get_stalled(status, stalled_before)
+
+    @staticmethod
+    def _to_preview(row: Row) -> MapPreviewResponse:
+        """
+        Build a map preview from a preview row.
+
+        :param row: (Row) a row from MapRepository.get_previews
+        :return: (MapPreviewResponse) the map preview
+        """
+        (
+            map_obj,
+            tagline,
+            width,
+            height,
+            icon_uri,
+            overview_uri,
+            farmland_count,
+            starting_farmland_count,
+        ) = row
+        return MapPreviewResponse(
+            id=map_obj.id,
+            name=map_obj.name,
+            category=FarmhandMapFilters(map_obj.category),
+            author=map_obj.author,
+            version=map_obj.version,
+            release_date=map_obj.release_date,
+            tagline=tagline,
+            width=width,
+            height=height,
+            icon_uri=icon_uri,
+            overview_uri=overview_uri,
+            farmland_count=farmland_count,
+            starting_farmland_count=starting_farmland_count,
+        )
